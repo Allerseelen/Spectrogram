@@ -1,3 +1,5 @@
+import type { Spectrogram } from '../dsp/spectrogram';
+import type { RedrawableTrack } from '../stack/redraw';
 import type { Stack, StackEvent, TrackId } from '../stack/stack';
 import type { StackSettings } from '../stack/stackSettings';
 import { TrackNameField } from './trackNameField';
@@ -16,10 +18,9 @@ interface TrackEntry {
 export class StackView {
   readonly element: HTMLElement;
   private readonly entries = new Map<TrackId, TrackEntry>();
-  private settings: StackSettings;
 
-  constructor(private readonly stack: Stack, settings: StackSettings) {
-    this.settings = settings;
+  /** `settings` reads the current Stack settings (for Tracks added later). */
+  constructor(private readonly stack: Stack, private readonly settings: () => StackSettings) {
     this.element = document.createElement('div');
     this.element.className = 'stack';
     for (const [index, track] of stack.tracks.entries()) this.add(track.id, track.name, index);
@@ -36,9 +37,18 @@ export class StackView {
     this.entries.get(id)?.name.edit();
   }
 
-  setSettings(settings: StackSettings): void {
-    this.settings = settings;
-    for (const { view } of this.entries.values()) view.setSettings(settings);
+  /** Every Track, top to bottom, as the settings redraw needs it (see stack/redraw.ts). */
+  redrawableTracks(): RedrawableTrack[] {
+    const stack = this.stack;
+    return stack.tracks.flatMap((track) => {
+      const view = this.entries.get(track.id)?.view;
+      if (!view) return [];
+      return [{
+        get recording() { return stack.track(track.id)?.recording ?? null; },
+        setSettings: (s: StackSettings) => view.setSettings(s),
+        setSpectrogram: (spec: Spectrogram | null) => view.setSpectrogram(spec),
+      }];
+    });
   }
 
   private onEvent(e: StackEvent): void {
@@ -62,7 +72,7 @@ export class StackView {
   }
 
   private add(id: TrackId, name: string, index: number): void {
-    const view = new TrackView(name, this.settings);
+    const view = new TrackView(name, this.settings());
     const field = new TrackNameField(name, (value) => this.stack.rename(id, value));
     view.nameElement.replaceChildren(field.element);
     view.element.addEventListener('click', () => this.stack.select(id));

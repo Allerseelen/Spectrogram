@@ -4,7 +4,6 @@
   --muted: #555555;
   --accent: #1f5fbf;
   --danger: #c0262d;
-  --plot-bg: #000004; /* Inferno floor */
   --track-height: 300px;
   font-family: system-ui, sans-serif;
   font-size: 18px; /* projector-readable */
@@ -77,3 +76,9 @@ button:disabled { opacity: 0.5; cursor: default; }
   height: var(--track-height);
   min-height: var(--track-height);
 }
+
+.stack-settings { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.setting select, .custom-window { font: inherit; padding: 4px 6px; }
+.custom-window { width: 5em; }
+.custom-window-group { display: inline-flex; align-items: center; gap: 4px; }
+.custom-window-group[hidden] { display: none; }

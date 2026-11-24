@@ -1,24 +1,22 @@
-import { analysisLabel } from './dsp/analysisSettings';
 import { Stack } from './stack/stack';
-import { DEFAULT_STACK_SETTINGS, type StackSettings } from './stack/stackSettings';
+import { createStackRedraw } from './stack/redraw';
+import { StackSettingsStore } from './stack/settingsStore';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
+import { createSettingsControls } from './ui/settingsControls';
 import { StackView } from './ui/stackView';
 import { AnalysisClient } from './worker/analysisClient';
 
 /** Wires the page together: Stack header, the Stack of Tracks, shortcuts. */
 export function createApp(root: HTMLElement): void {
-  const settings: StackSettings = DEFAULT_STACK_SETTINGS;
+  const store = new StackSettingsStore();
   const client = new AnalysisClient();
   const stack = new Stack();
-  const stackView = new StackView(stack, settings);
+  const stackView = new StackView(stack, () => store.settings);
 
   root.innerHTML = '';
   const header = document.createElement('header');
   header.className = 'stack-header';
-  const mode = document.createElement('span');
-  mode.className = 'analysis-mode';
-  mode.textContent = analysisLabel(settings.analysis);
   const status = document.createElement('span');
   status.className = 'status';
   status.setAttribute('role', 'status');
@@ -26,11 +24,28 @@ export function createApp(root: HTMLElement): void {
     stack,
     stackView,
     client,
-    settings: () => settings,
+    settings: () => store.settings,
     status: (message) => { status.textContent = message; },
   });
-  header.append(recordControl.button, mode, status);
+  header.append(recordControl.button, ...createSettingsControls(store), status);
   root.append(header, stackView.element);
+
+  // Stack settings are locked while any Track records (SPEC §2).
+  stack.subscribe((e) => {
+    if (e.type === 'recording-changed') store.setLocked(e.recordingId !== null);
+  });
+
+  // A settings change redraws every Track (re-analysing stored audio if needed).
+  const redraw = createStackRedraw((recording, analysis) => {
+    const job = client.start(recording.sampleRate, analysis);
+    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
+    return job.finish();
+  });
+  store.subscribe((change) => {
+    redraw(change, stackView.redrawableTracks()).catch((err) => {
+      status.textContent = `Redraw failed: ${(err as Error).message}`;
+    });
+  });
 
   document.addEventListener('keydown', (event) => {
     const action = shortcutAction(keyPressOf(event));
