@@ -1,0 +1,161 @@
+import type { Recording } from '../audio/recorder';
+
+export type TrackId = number;
+
+/** One Track in the Stack. Immutable snapshot: the Stack replaces it on every change. */
+export interface Track {
+  readonly id: TrackId;
+  readonly name: string;
+  /** Null while the Track is being recorded (or before any audio). */
+  readonly recording: Recording | null;
+}
+
+/** What changed in the Stack. Listeners run synchronously, in this order per action. */
+export type StackEvent =
+  | { readonly type: 'track-added'; readonly track: Track; readonly index: number }
+  | { readonly type: 'track-changed'; readonly track: Track }
+  | { readonly type: 'track-removed'; readonly trackId: TrackId }
+  | { readonly type: 'selection-changed'; readonly selectedId: TrackId | null }
+  | { readonly type: 'recording-changed'; readonly recordingId: TrackId | null };
+
+export type StackListener = (event: StackEvent) => void;
+
+/**
+ * The Stack: ordered Tracks, the Selected Track and the Track being
+ * recorded. DOM-free; views subscribe to its events. Spectrograms are
+ * derived from Recordings plus Stack settings and live in the views.
+ */
+export class Stack {
+  private list: Track[] = [];
+  private nextId: TrackId = 1;
+  private recordingId: TrackId | null = null;
+  private selectedId: TrackId | null = null;
+  private readonly listeners = new Set<StackListener>();
+
+  /** Tracks top to bottom. */
+  get tracks(): readonly Track[] {
+    return this.list;
+  }
+
+  track(id: TrackId): Track | null {
+    return this.find(id);
+  }
+
+  /** The Track being recorded, if any. Stack settings are locked while this is set. */
+  get recordingTrack(): Track | null {
+    return this.find(this.recordingId);
+  }
+
+  get selectedTrack(): Track | null {
+    return this.find(this.selectedId);
+  }
+
+  isSelected(id: TrackId): boolean {
+    return this.selectedId === id;
+  }
+
+  /** Listen for changes. Returns an unsubscribe function. */
+  subscribe(listener: StackListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Make `id` the Selected Track (null clears). Unknown ids are ignored. */
+  select(id: TrackId | null): void {
+    if (id !== null && !this.find(id)) return;
+    this.setSelected(id);
+  }
+
+  /**
+   * Append a Track at the bottom named "Track N", make it the Selected Track
+   * and mark it as recording. Only one Track records at a time.
+   */
+  startRecordingNewTrack(): Track {
+    if (this.recordingId !== null) throw new Error('A Track is already recording');
+    const track: Track = {
+      id: this.nextId++,
+      name: defaultTrackName(this.list.map((t) => t.name)),
+      recording: null,
+    };
+    this.list = [...this.list, track];
+    this.emit({ type: 'track-added', track, index: this.list.length - 1 });
+    this.setSelected(track.id);
+    this.setRecording(track.id);
+    return track;
+  }
+
+  /** Store the finished Recording on the recording Track and end recording. */
+  finishRecording(recording: Recording): Track {
+    const id = this.recordingId;
+    if (id === null) throw new Error('No Track is recording');
+    const track = this.replace(id, { recording });
+    this.setRecording(null);
+    return track;
+  }
+
+  /** Drop the recording Track (recording could not start or failed). No-op if none. */
+  abandonRecording(): void {
+    const id = this.recordingId;
+    if (id === null) return;
+    if (this.selectedId === id) this.setSelected(null);
+    this.setRecording(null);
+    this.list = this.list.filter((t) => t.id !== id);
+    this.emit({ type: 'track-removed', trackId: id });
+  }
+
+  /**
+   * Rename a Track to the trimmed `name`. A blank name is rejected (the old
+   * name stays). Returns whether the name was applied.
+   */
+  rename(id: TrackId, name: string): boolean {
+    const trimmed = name.trim();
+    const track = this.find(id);
+    if (trimmed === '' || !track) return false;
+    if (track.name !== trimmed) this.replace(id, { name: trimmed });
+    return true;
+  }
+
+  private setSelected(id: TrackId | null): void {
+    if (this.selectedId === id) return;
+    this.selectedId = id;
+    this.emit({ type: 'selection-changed', selectedId: id });
+  }
+
+  private setRecording(id: TrackId | null): void {
+    if (this.recordingId === id) return;
+    this.recordingId = id;
+    this.emit({ type: 'recording-changed', recordingId: id });
+  }
+
+  private find(id: TrackId | null): Track | null {
+    return id === null ? null : this.list.find((t) => t.id === id) ?? null;
+  }
+
+  private replace(id: TrackId, change: Partial<Omit<Track, 'id'>>): Track {
+    const index = this.list.findIndex((t) => t.id === id);
+    if (index < 0) throw new Error(`No Track with id ${id}`);
+    const track = { ...this.list[index], ...change };
+    this.list = this.list.map((t, i) => (i === index ? track : t));
+    this.emit({ type: 'track-changed', track });
+    return track;
+  }
+
+  private emit(event: StackEvent): void {
+    for (const listener of [...this.listeners]) listener(event);
+  }
+}
+
+/**
+ * Default name for a new Track: "Track N", where N is the smallest positive
+ * number not already used by a Track named exactly "Track <number>".
+ */
+export function defaultTrackName(existingNames: Iterable<string>): string {
+  const used = new Set<number>();
+  for (const name of existingNames) {
+    const match = /^Track ([1-9]\d*)$/.exec(name);
+    if (match) used.add(Number(match[1]));
+  }
+  let n = 1;
+  while (used.has(n)) n++;
+  return `Track ${n}`;
+}
