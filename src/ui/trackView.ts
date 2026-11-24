@@ -15,6 +15,8 @@ const FONT_PX = 15;
  */
 export class TrackView {
   readonly element: HTMLElement;
+  /** Holds the Track name; the Stack view puts its inline name editor here. */
+  readonly nameElement: HTMLElement;
   /** Positioned box holding the Spectrogram canvas; overlays (playhead, Region) go here. */
   readonly plotArea: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
@@ -26,15 +28,15 @@ export class TrackView {
     this.settings = settings;
     this.element = document.createElement('section');
     this.element.className = 'track';
-    const label = document.createElement('div');
-    label.className = 'track-name';
-    label.textContent = name;
+    this.nameElement = document.createElement('div');
+    this.nameElement.className = 'track-name';
+    this.nameElement.textContent = name;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'track-canvas';
     this.plotArea = document.createElement('div');
     this.plotArea.className = 'track-plot';
     this.plotArea.append(this.canvas);
-    this.element.append(label, this.plotArea);
+    this.element.append(this.nameElement, this.plotArea);
     new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
   }
 
