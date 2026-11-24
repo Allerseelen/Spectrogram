@@ -43,3 +43,13 @@ export const INFERNO: Colormap = fromPolynomial([
   [-71.31942824499214, 32.62606426397723, 73.20951985803202],
   [25.13112622477341, -12.24266895238567, -23.07032500287172],
 ]);
+
+/**
+ * Grayscale, Praat convention: white is the quietest level shown, black the
+ * Track's peak. Dark-on-white prints well in lab reports.
+ */
+export const GRAYSCALE: Colormap = (() => {
+  const map = new Uint8ClampedArray(COLORMAP_SIZE * 3);
+  for (let i = 0; i < COLORMAP_SIZE; i++) map.fill(COLORMAP_SIZE - 1 - i, i * 3, i * 3 + 3);
+  return map;
+})();

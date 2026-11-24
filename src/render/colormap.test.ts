@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { INFERNO, colorAt } from './colormap';
+import { GRAYSCALE, INFERNO, colorAt } from './colormap';
+
+describe('Grayscale colormap', () => {
+  it('runs from white (quietest) to black (Track peak), as in Praat', () => {
+    expect(colorAt(GRAYSCALE, 0)).toEqual([255, 255, 255]);
+    expect(colorAt(GRAYSCALE, 1)).toEqual([0, 0, 0]);
+  });
+
+  it('is gray and gets darker with level', () => {
+    let previous = 256;
+    for (let i = 0; i <= 255; i++) {
+      const [r, g, b] = colorAt(GRAYSCALE, i / 255);
+      expect(g).toBe(r);
+      expect(b).toBe(r);
+      expect(r).toBeLessThan(previous);
+      previous = r;
+    }
+  });
+});
 
 // Reference values from matplotlib's inferno colormap, scaled to 0..255.
 const REFERENCE: Array<[number, [number, number, number]]> = [

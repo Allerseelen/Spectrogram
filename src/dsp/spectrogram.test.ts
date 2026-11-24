@@ -47,6 +47,44 @@ describe('computeSpectrogram', () => {
     expect(spec.duration).toBeCloseTo(1, 3);
   });
 
+  describe('two close tones (1000 Hz and 1100 Hz)', () => {
+    const sr = 48000;
+    const signal = new Float32Array(sr);
+    const a = tone(1000, 1, sr, 0.3);
+    const b = tone(1100, 1, sr, 0.3);
+    for (let n = 0; n < signal.length; n++) signal[n] = a[n] + b[n];
+
+    /** Mean level (dB) over the middle half of the frames, at `hz` (linear interpolation between bins). */
+    function meanLevelAt(spec: Spectrogram, hz: number): number {
+      const k = hz / spec.binHz;
+      const k0 = Math.floor(k);
+      const frac = k - k0;
+      const first = Math.floor(spec.frameCount / 4);
+      const last = Math.floor((3 * spec.frameCount) / 4);
+      let sum = 0;
+      for (let f = first; f < last; f++) {
+        const col = spec.frame(f);
+        sum += col[k0] * (1 - frac) + col[k0 + 1] * frac;
+      }
+      return sum / (last - first);
+    }
+
+    /** How far the level sags between the two tones, below the weaker tone (dB). */
+    function dipBetweenTones(spec: Spectrogram): number {
+      let lowest = Infinity;
+      for (let hz = 1000; hz <= 1100; hz += 1) lowest = Math.min(lowest, meanLevelAt(spec, hz));
+      return Math.min(meanLevelAt(spec, 1000), meanLevelAt(spec, 1100)) - lowest;
+    }
+
+    it('are resolved as two peaks in a Narrowband Spectrogram', () => {
+      expect(dipBetweenTones(computeSpectrogram(signal, sr, NARROWBAND))).toBeGreaterThanOrEqual(6);
+    });
+
+    it('are blurred into one peak in a Wideband Spectrogram', () => {
+      expect(dipBetweenTones(computeSpectrogram(signal, sr, WIDEBAND))).toBeLessThan(1);
+    });
+  });
+
   it('chooses the Narrowband time step from the window length (Praat: L / (8 sqrt(pi)) = 2.82 ms)', () => {
     const spec = computeSpectrogram(tone(1000, 1, 48000), 48000, NARROWBAND);
     expect(spec.timeStep).toBeCloseTo(0.00282, 4);

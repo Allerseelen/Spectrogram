@@ -1,4 +1,5 @@
 import type { Spectrogram } from '../dsp/spectrogram';
+import { colorAt } from '../render/colormap';
 import { frequencyAxisTitle, frequencyTicks } from '../render/frequencyAxis';
 import { DYNAMIC_RANGE_DB, renderSpectrogramImage } from '../render/spectrogramImage';
 import { TIME_AXIS_TITLE, timeTicks } from '../render/timeAxis';
@@ -70,7 +71,9 @@ export class TrackView {
     };
     const style = getComputedStyle(this.element);
     const fg = style.getPropertyValue('--fg').trim() || '#000';
-    const plotBg = style.getPropertyValue('--plot-bg').trim() || '#111';
+    // Unrecorded time shows the colormap's quietest color (Inferno near-black, Grayscale white).
+    const [r, g, b] = colorAt(this.settings.colormap, 0);
+    const plotBg = `rgb(${r}, ${g}, ${b})`;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
