@@ -1,6 +1,7 @@
 import { Stack } from './stack/stack';
 import { createStackRedraw } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
+import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
 import { createSettingsControls } from './ui/settingsControls';
@@ -27,7 +28,7 @@ export function createApp(root: HTMLElement): void {
     settings: () => store.settings,
     status: (message) => { status.textContent = message; },
   });
-  header.append(recordControl.button, ...createSettingsControls(store), status);
+  header.append(recordControl.button, ...createSettingsControls(store), createFrequencyAxisControls(store), status);
   root.append(header, stackView.element);
 
   // Stack settings are locked while any Track records (SPEC §2).
