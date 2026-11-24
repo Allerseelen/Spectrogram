@@ -1,6 +1,7 @@
 import { startRecording, type ActiveRecording, type Recording } from './audio/recorder';
 import { createStackRedraw, type RedrawableTrack } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
+import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { createSettingsControls } from './ui/settingsControls';
 import { TrackView } from './ui/trackView';
 import { AnalysisClient } from './worker/analysisClient';
@@ -22,7 +23,7 @@ export function createApp(root: HTMLElement): void {
   const status = document.createElement('span');
   status.className = 'status';
   status.setAttribute('role', 'status');
-  header.append(recordButton, ...createSettingsControls(store), status);
+  header.append(recordButton, ...createSettingsControls(store), createFrequencyAxisControls(store), status);
 
   const view = new TrackView('Track 1', store.settings);
   let storedRecording: Recording | null = null;

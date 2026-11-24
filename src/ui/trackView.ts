@@ -106,7 +106,7 @@ export class TrackView {
     // Frequency axis (left).
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    for (const tick of frequencyTicks(frequencyAxis)) {
+    for (const tick of frequencyTicks(frequencyAxis, plot.h)) {
       const y = plot.y + plot.h * (1 - tick.unit);
       ctx.beginPath();
       ctx.moveTo(plot.x - 6, Math.round(y) + 0.5);

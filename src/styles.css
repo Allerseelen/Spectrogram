@@ -61,3 +61,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .custom-window { width: 5em; }
 .custom-window-group { display: inline-flex; align-items: center; gap: 4px; }
 .custom-window-group[hidden] { display: none; }
+
+.stack-header { flex-wrap: wrap; }
+.frequency-range { display: inline-flex; align-items: center; gap: 4px; }
+.frequency-input { font: inherit; padding: 4px 6px; width: 5.5em; }
+.preset-button { min-width: 0; padding: 4px 12px; }
