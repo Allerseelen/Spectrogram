@@ -2,6 +2,20 @@
 
 Browser spectrogram tool for a speech and hearing science course. Spec: `docs/SPEC.md`.
 
+## Development
+
+- `npm test` (Vitest, Node environment), `npm run build` (typecheck + static build to `dist/`), `npm run dev`.
+- Tests live next to their module as `*.test.ts` and cover DOM-free code only.
+
+## Layout
+
+- `src/dsp/`: pure signal processing (FFT, Gaussian window, pre-emphasis, `SpectrogramAnalyzer`, `Spectrogram`). No DOM.
+- `src/render/`: pure rendering (colormaps, frequency and time axes, `renderSpectrogramImage` to RGBA). No DOM.
+- `src/audio/`: microphone capture (AudioWorklet) and recording buffers.
+- `src/worker/`: analysis Web Worker, its message protocol, and the main-thread `AnalysisClient`.
+- `src/stack/`: Stack-wide settings and state.
+- `src/ui/`: DOM and canvas views. `src/app.ts` wires everything; keep it thin.
+
 ## Agent skills
 
 ### Issue tracker
