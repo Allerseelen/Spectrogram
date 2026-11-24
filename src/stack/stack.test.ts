@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+import { Stack, defaultTrackName, type StackEvent } from './stack';
+
+describe('defaultTrackName', () => {
+  it('is "Track 1" for an empty Stack', () => {
+    expect(defaultTrackName([])).toBe('Track 1');
+  });
+
+  it('uses the next unused number', () => {
+    expect(defaultTrackName(['Track 1', 'Track 2'])).toBe('Track 3');
+    expect(defaultTrackName(['Track 2'])).toBe('Track 1');
+    expect(defaultTrackName(['Track 1', 'Track 3'])).toBe('Track 2');
+  });
+
+  it('ignores names that are not "Track <number>"', () => {
+    expect(defaultTrackName(['vowel a', 'Track 1b', 'track 1'])).toBe('Track 1');
+  });
+});
+
+describe('Stack: recording a new Track', () => {
+  it('starts empty', () => {
+    const stack = new Stack();
+    expect(stack.tracks).toEqual([]);
+    expect(stack.recordingTrack).toBeNull();
+  });
+
+  it('appends a Track named "Track N" at the bottom and marks it as recording', () => {
+    const stack = new Stack();
+    const first = stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    const second = stack.startRecordingNewTrack();
+
+    expect(stack.tracks.map((t) => t.name)).toEqual(['Track 1', 'Track 2']);
+    expect(stack.tracks[1].id).toBe(second.id);
+    expect(first.id).not.toBe(second.id);
+    expect(stack.recordingTrack?.id).toBe(second.id);
+    expect(second.recording).toBeNull();
+  });
+
+  it('stores the finished Recording on the Track and ends recording', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    const recording = fakeRecording(2);
+    stack.finishRecording(recording);
+
+    expect(stack.recordingTrack).toBeNull();
+    expect(stack.track(track.id)?.recording).toBe(recording);
+  });
+
+  it('records only one Track at a time', () => {
+    const stack = new Stack();
+    stack.startRecordingNewTrack();
+    expect(() => stack.startRecordingNewTrack()).toThrow();
+    expect(stack.tracks).toHaveLength(1);
+  });
+
+  it('removes the new Track when its recording is abandoned (e.g. no microphone)', () => {
+    const stack = new Stack();
+    stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    stack.startRecordingNewTrack();
+    stack.abandonRecording();
+
+    expect(stack.tracks.map((t) => t.name)).toEqual(['Track 1']);
+    expect(stack.recordingTrack).toBeNull();
+    expect(stack.startRecordingNewTrack().name).toBe('Track 2');
+  });
+
+  it('cannot finish a recording that was never started', () => {
+    expect(() => new Stack().finishRecording(fakeRecording(1))).toThrow();
+  });
+});
+
+describe('Stack: Selected Track', () => {
+  function stackWithTracks(n: number): Stack {
+    const stack = new Stack();
+    for (let i = 0; i < n; i++) {
+      stack.startRecordingNewTrack();
+      stack.finishRecording(fakeRecording(1));
+    }
+    stack.select(null);
+    return stack;
+  }
+
+  it('selects at most one Track at a time', () => {
+    const stack = stackWithTracks(3);
+    const [a, b] = stack.tracks;
+    expect(stack.selectedTrack).toBeNull();
+
+    stack.select(a.id);
+    expect(stack.selectedTrack?.id).toBe(a.id);
+    stack.select(b.id);
+    expect(stack.selectedTrack?.id).toBe(b.id);
+    expect(stack.isSelected(a.id)).toBe(false);
+    expect(stack.isSelected(b.id)).toBe(true);
+  });
+
+  it('can clear the selection', () => {
+    const stack = stackWithTracks(1);
+    stack.select(stack.tracks[0].id);
+    stack.select(null);
+    expect(stack.selectedTrack).toBeNull();
+  });
+
+  it('ignores selecting a Track that is not in the Stack', () => {
+    const stack = stackWithTracks(1);
+    stack.select(stack.tracks[0].id);
+    stack.select(999);
+    expect(stack.selectedTrack?.id).toBe(stack.tracks[0].id);
+  });
+
+  it('selects a newly recorded Track, and drops the selection if that Track is abandoned', () => {
+    const stack = stackWithTracks(1);
+    const fresh = stack.startRecordingNewTrack();
+    expect(stack.selectedTrack?.id).toBe(fresh.id);
+    stack.abandonRecording();
+    expect(stack.selectedTrack).toBeNull();
+  });
+});
+
+describe('Stack: renaming a Track', () => {
+  it('sets the trimmed name', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    expect(stack.rename(track.id, '  vowel a ')).toBe(true);
+    expect(stack.track(track.id)?.name).toBe('vowel a');
+  });
+
+  it('keeps the old name when the new one is blank', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    expect(stack.rename(track.id, '   ')).toBe(false);
+    expect(stack.track(track.id)?.name).toBe('Track 1');
+  });
+
+  it('frees the "Track N" number once that Track is renamed', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    stack.rename(track.id, 'vowel a');
+    expect(stack.startRecordingNewTrack().name).toBe('Track 1');
+  });
+
+  it('allows two Tracks to share a name', () => {
+    const stack = new Stack();
+    const a = stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    const b = stack.startRecordingNewTrack();
+    stack.rename(a.id, 'same');
+    stack.rename(b.id, 'same');
+    expect(stack.tracks.map((t) => t.name)).toEqual(['same', 'same']);
+  });
+});
+
+describe('Stack: events', () => {
+  function record(stack: Stack): StackEvent[] {
+    const events: StackEvent[] = [];
+    stack.subscribe((e) => events.push(e));
+    return events;
+  }
+
+  it('reports a recording from start to finish', () => {
+    const stack = new Stack();
+    const events = record(stack);
+    const track = stack.startRecordingNewTrack();
+    const recording = fakeRecording(1);
+    stack.finishRecording(recording);
+
+    expect(events).toEqual([
+      { type: 'track-added', track, index: 0 },
+      { type: 'selection-changed', selectedId: track.id },
+      { type: 'recording-changed', recordingId: track.id },
+      { type: 'track-changed', track: { ...track, recording } },
+      { type: 'recording-changed', recordingId: null },
+    ]);
+  });
+
+  it('reports an abandoned recording', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    const events = record(stack);
+    stack.abandonRecording();
+
+    expect(events).toEqual([
+      { type: 'selection-changed', selectedId: null },
+      { type: 'recording-changed', recordingId: null },
+      { type: 'track-removed', trackId: track.id },
+    ]);
+  });
+
+  it('reports renames and selection changes, and nothing when nothing changes', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    const events = record(stack);
+
+    stack.select(track.id); // already selected
+    stack.rename(track.id, ''); // rejected
+    stack.rename(track.id, 'Track 1'); // unchanged
+    stack.select(null);
+    stack.rename(track.id, 'vowel a');
+
+    expect(events).toEqual([
+      { type: 'selection-changed', selectedId: null },
+      { type: 'track-changed', track: { ...stack.track(track.id)!, name: 'vowel a' } },
+    ]);
+  });
+
+  it('stops notifying after unsubscribe', () => {
+    const stack = new Stack();
+    const events: StackEvent[] = [];
+    const unsubscribe = stack.subscribe((e) => events.push(e));
+    unsubscribe();
+    stack.startRecordingNewTrack();
+    expect(events).toEqual([]);
+  });
+});
+
+function fakeRecording(seconds: number, sampleRate = 1000) {
+  return { sampleRate, samples: new Float32Array(seconds * sampleRate) };
+}

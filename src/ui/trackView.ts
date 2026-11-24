@@ -14,6 +14,8 @@ const FONT_PX = 15;
  */
 export class TrackView {
   readonly element: HTMLElement;
+  /** Holds the Track name; the Stack view puts its inline name editor here. */
+  readonly nameElement: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private spectrogram: Spectrogram | null = null;
   private settings: StackSettings;
@@ -23,12 +25,12 @@ export class TrackView {
     this.settings = settings;
     this.element = document.createElement('section');
     this.element.className = 'track';
-    const label = document.createElement('div');
-    label.className = 'track-name';
-    label.textContent = name;
+    this.nameElement = document.createElement('div');
+    this.nameElement.className = 'track-name';
+    this.nameElement.textContent = name;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'track-canvas';
-    this.element.append(label, this.canvas);
+    this.element.append(this.nameElement, this.canvas);
     new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
   }
 
