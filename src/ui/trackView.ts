@@ -1,0 +1,135 @@
+import type { Spectrogram } from '../dsp/spectrogram';
+import { frequencyAxisTitle, frequencyTicks } from '../render/frequencyAxis';
+import { DYNAMIC_RANGE_DB, renderSpectrogramImage } from '../render/spectrogramImage';
+import { TIME_AXIS_TITLE, timeTicks } from '../render/timeAxis';
+import type { StackSettings } from '../stack/stackSettings';
+
+/** Space around the Spectrogram for axis labels, in CSS pixels. */
+const MARGIN = { left: 76, right: 16, top: 10, bottom: 48 };
+const FONT_PX = 15;
+
+/**
+ * One Track on screen: a canvas showing a Spectrogram with Hz and seconds
+ * axes. Drawing only; recording and analysis happen elsewhere.
+ */
+export class TrackView {
+  readonly element: HTMLElement;
+  private readonly canvas: HTMLCanvasElement;
+  private spectrogram: Spectrogram | null = null;
+  private settings: StackSettings;
+  private pending = false;
+
+  constructor(name: string, settings: StackSettings) {
+    this.settings = settings;
+    this.element = document.createElement('section');
+    this.element.className = 'track';
+    const label = document.createElement('div');
+    label.className = 'track-name';
+    label.textContent = name;
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'track-canvas';
+    this.element.append(label, this.canvas);
+    new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
+  }
+
+  setSpectrogram(spec: Spectrogram | null): void {
+    this.spectrogram = spec;
+    this.requestDraw();
+  }
+
+  setSettings(settings: StackSettings): void {
+    this.settings = settings;
+    this.requestDraw();
+  }
+
+  /** Redraw on the next animation frame (coalesces bursts of new frames). */
+  requestDraw(): void {
+    if (this.pending) return;
+    this.pending = true;
+    requestAnimationFrame(() => {
+      this.pending = false;
+      this.draw();
+    });
+  }
+
+  private draw(): void {
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = this.canvas.clientWidth;
+    const cssH = this.canvas.clientHeight;
+    if (cssW === 0 || cssH === 0) return;
+    this.canvas.width = Math.round(cssW * dpr);
+    this.canvas.height = Math.round(cssH * dpr);
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) return;
+
+    const plot = {
+      x: MARGIN.left,
+      y: MARGIN.top,
+      w: Math.max(1, cssW - MARGIN.left - MARGIN.right),
+      h: Math.max(1, cssH - MARGIN.top - MARGIN.bottom),
+    };
+    const style = getComputedStyle(this.element);
+    const fg = style.getPropertyValue('--fg').trim() || '#000';
+    const plotBg = style.getPropertyValue('--plot-bg').trim() || '#111';
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.fillStyle = plotBg;
+    ctx.fillRect(plot.x, plot.y, plot.w, plot.h);
+
+    const { timeSpanS, frequencyAxis, colormap } = this.settings;
+    if (this.spectrogram && this.spectrogram.frameCount > 0) {
+      const image = renderSpectrogramImage(this.spectrogram, {
+        width: Math.round(plot.w * dpr),
+        height: Math.round(plot.h * dpr),
+        timeSpanS,
+        frequencyAxis,
+        colormap,
+        dynamicRangeDb: DYNAMIC_RANGE_DB,
+      });
+      const bitmap = new ImageData(image.data as Uint8ClampedArray<ArrayBuffer>, image.width, image.height);
+      // Draw via an offscreen canvas so transparent (unrecorded) columns show the background.
+      const off = new OffscreenCanvas(image.width, image.height);
+      off.getContext('2d')!.putImageData(bitmap, 0, 0);
+      ctx.drawImage(off, plot.x, plot.y, plot.w, plot.h);
+    }
+
+    ctx.strokeStyle = fg;
+    ctx.fillStyle = fg;
+    ctx.lineWidth = 1;
+    ctx.font = `${FONT_PX}px system-ui, sans-serif`;
+    ctx.strokeRect(plot.x + 0.5, plot.y + 0.5, plot.w - 1, plot.h - 1);
+
+    // Frequency axis (left).
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (const tick of frequencyTicks(frequencyAxis)) {
+      const y = plot.y + plot.h * (1 - tick.unit);
+      ctx.beginPath();
+      ctx.moveTo(plot.x - 6, Math.round(y) + 0.5);
+      ctx.lineTo(plot.x, Math.round(y) + 0.5);
+      ctx.stroke();
+      ctx.fillText(tick.label, plot.x - 9, y);
+    }
+    ctx.save();
+    ctx.translate(14, plot.y + plot.h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(frequencyAxisTitle(frequencyAxis), 0, 0);
+    ctx.restore();
+
+    // Time axis (bottom).
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (const tick of timeTicks(timeSpanS)) {
+      const x = plot.x + plot.w * tick.unit;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(x) + 0.5, plot.y + plot.h);
+      ctx.lineTo(Math.round(x) + 0.5, plot.y + plot.h + 6);
+      ctx.stroke();
+      ctx.fillText(tick.label, x, plot.y + plot.h + 8);
+    }
+    ctx.fillText(TIME_AXIS_TITLE, plot.x + plot.w / 2, plot.y + plot.h + 8 + FONT_PX + 6);
+  }
+}

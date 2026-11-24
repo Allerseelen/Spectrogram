@@ -1,0 +1,58 @@
+:root {
+  --bg: #ffffff;
+  --fg: #111111;
+  --muted: #555555;
+  --accent: #1f5fbf;
+  --danger: #c0262d;
+  --plot-bg: #000004; /* Inferno floor */
+  --track-height: 300px;
+  font-family: system-ui, sans-serif;
+  font-size: 18px; /* projector-readable */
+  color: var(--fg);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+#app {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 16px 24px;
+}
+
+.stack-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+button {
+  font: inherit;
+  padding: 8px 20px;
+  border-radius: 6px;
+  border: 2px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  min-width: 7em;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+.record-button.recording { background: var(--danger); border-color: var(--danger); }
+
+.analysis-mode { font-weight: 600; }
+.status { color: var(--muted); }
+
+.track {
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  padding: 8px;
+}
+.track-name { font-weight: 600; margin-bottom: 4px; }
+.track-canvas {
+  display: block;
+  width: 100%;
+  height: var(--track-height);
+}

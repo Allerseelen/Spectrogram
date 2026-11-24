@@ -1,0 +1,24 @@
+import { WIDEBAND, type AnalysisSettings } from '../dsp/analysisSettings';
+import { DEFAULT_FREQUENCY_AXIS, type FrequencyAxis } from '../render/frequencyAxis';
+import { INFERNO, type Colormap } from '../render/colormap';
+
+/**
+ * Settings shared by every Track in the Stack (SPEC §3, §5). There are no
+ * per-Track overrides. Later tickets add the controls that change these.
+ */
+export interface StackSettings {
+  /** Time Span in seconds: the shared time axis and the longest new Recording. */
+  readonly timeSpanS: number;
+  readonly analysis: AnalysisSettings;
+  readonly frequencyAxis: FrequencyAxis;
+  readonly colormap: Colormap;
+}
+
+export const DEFAULT_TIME_SPAN_S = 10;
+
+export const DEFAULT_STACK_SETTINGS: StackSettings = {
+  timeSpanS: DEFAULT_TIME_SPAN_S,
+  analysis: WIDEBAND,
+  frequencyAxis: DEFAULT_FREQUENCY_AXIS,
+  colormap: INFERNO,
+};
