@@ -44,16 +44,37 @@ button:disabled { opacity: 0.5; cursor: default; }
 .analysis-mode { font-weight: 600; }
 .status { color: var(--muted); }
 
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .track {
   border: 2px solid #ccc;
   border-radius: 6px;
   padding: 8px;
+  flex: none; /* fixed minimum height: the page scrolls instead of squeezing Tracks */
 }
-.track-name { font-weight: 600; margin-bottom: 4px; }
+.track.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.track.recording { border-color: var(--danger); }
+.track-name { font-weight: 600; margin-bottom: 4px; min-height: 1.6em; }
+.track-name-text { cursor: text; padding: 2px 4px; border-radius: 4px; }
+.track-name-text:hover { background: #eef2f9; }
+.track-name-input {
+  font: inherit;
+  font-weight: 600;
+  padding: 1px 4px;
+  min-width: 16em;
+}
 .track-canvas {
   display: block;
   width: 100%;
   height: var(--track-height);
+  min-height: var(--track-height);
 }
 
 .stack-settings { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
