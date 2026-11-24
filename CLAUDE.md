@@ -6,6 +6,7 @@ Browser spectrogram tool for a speech and hearing science course. Spec: `docs/SP
 
 - `npm test` (Vitest, Node environment), `npm run build` (typecheck + static build to `dist/`), `npm run dev`.
 - Tests live next to their module as `*.test.ts` and cover DOM-free code only.
+- CI (`.github/workflows/ci.yml`, Node 24): `npm ci`, `npm test`, `npm run build` on every push and PR; pushes to `main` then deploy `dist/` to GitHub Pages (a project subpath, so keep `base: './'` and build worker/worklet URLs relative to `import.meta.url`).
 
 ## Layout
 

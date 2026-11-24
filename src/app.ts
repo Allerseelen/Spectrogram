@@ -1,6 +1,7 @@
-import { analysisLabel } from './dsp/analysisSettings';
-import { startRecording, type ActiveRecording } from './audio/recorder';
-import { DEFAULT_STACK_SETTINGS, type StackSettings } from './stack/stackSettings';
+import { startRecording, type ActiveRecording, type Recording } from './audio/recorder';
+import { createStackRedraw, type RedrawableTrack } from './stack/redraw';
+import { StackSettingsStore } from './stack/settingsStore';
+import { createSettingsControls } from './ui/settingsControls';
 import { TrackView } from './ui/trackView';
 import { AnalysisClient } from './worker/analysisClient';
 import { playbackShortcut } from './playback/shortcuts';
@@ -13,7 +14,7 @@ import { TrackPlaybackView } from './ui/trackPlaybackView';
  * button. The Stack (ticket #3) replaces the single TrackView here.
  */
 export function createApp(root: HTMLElement): void {
-  const settings: StackSettings = DEFAULT_STACK_SETTINGS;
+  const store = new StackSettingsStore();
   const client = new AnalysisClient();
 
   root.innerHTML = '';
@@ -22,21 +23,34 @@ export function createApp(root: HTMLElement): void {
   const recordButton = document.createElement('button');
   recordButton.type = 'button';
   recordButton.className = 'record-button';
-  const mode = document.createElement('span');
-  mode.className = 'analysis-mode';
-  mode.textContent = analysisLabel(settings.analysis);
   const status = document.createElement('span');
   status.className = 'status';
   status.setAttribute('role', 'status');
-  header.append(recordButton, mode, status);
+  header.append(recordButton, ...createSettingsControls(store), status);
 
-  const track = new TrackView('Track 1', settings);
-  root.append(header, track.element);
+  const view = new TrackView('Track 1', store.settings);
+  let storedRecording: Recording | null = null;
+  root.append(header, view.element);
   const output = new WebAudioOutput();
   const playback = new TrackPlayback(output);
-  new TrackPlaybackView(playback, track);
+  const playbackView = new TrackPlaybackView(playback, view);
   // Until the Stack exists (ticket #3), the single Track is the Selected Track.
   const selectedPlayback = (): TrackPlayback | null => playback;
+
+  // Every Track the Stack redraws on a settings change (ticket #3 makes this the Stack's list).
+  const tracks: RedrawableTrack[] = [{
+    get recording() { return storedRecording; },
+    setSettings: (s) => { view.setSettings(s); playbackView.refresh(); },
+    setSpectrogram: (spec) => view.setSpectrogram(spec),
+  }];
+  const redraw = createStackRedraw((recording, analysis) => {
+    const job = client.start(recording.sampleRate, analysis);
+    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
+    return job.finish();
+  });
+  store.subscribe((change) => {
+    redraw(change, tracks).catch((err) => { status.textContent = `Redraw failed: ${(err as Error).message}`; });
+  });
 
   let active: ActiveRecording | null = null;
   let starting = false;
@@ -48,6 +62,8 @@ export function createApp(root: HTMLElement): void {
   }
 
   async function record(): Promise<void> {
+    const settings = store.settings;
+    store.setLocked(true);
     starting = true;
     status.textContent = '';
     playback.setRecording(null);
@@ -57,9 +73,10 @@ export function createApp(root: HTMLElement): void {
         maxSeconds: settings.timeSpanS,
         analysis: settings.analysis,
         client,
-        onFrames: (spec) => track.setSpectrogram(spec),
+        onFrames: (spec) => view.setSpectrogram(spec),
       });
-      track.setSpectrogram(active.spectrogram);
+      storedRecording = null;
+      view.setSpectrogram(active.spectrogram);
     } catch (err) {
       status.textContent = `Could not start recording: ${(err as Error).message}`;
       active = null;
@@ -67,10 +84,14 @@ export function createApp(root: HTMLElement): void {
       starting = false;
       render();
     }
-    if (!active) return;
+    if (!active) {
+      store.setLocked(false);
+      return;
+    }
     try {
       const result = await active.done;
-      track.setSpectrogram(result.spectrogram);
+      storedRecording = result.recording;
+      view.setSpectrogram(result.spectrogram);
       playback.setRecording(result.recording);
       const seconds = result.recording.samples.length / result.recording.sampleRate;
       status.textContent = `Recorded ${seconds.toFixed(2)} s at ${result.recording.sampleRate} Hz`;
@@ -78,6 +99,7 @@ export function createApp(root: HTMLElement): void {
       status.textContent = `Recording failed: ${(err as Error).message}`;
     } finally {
       active = null;
+      store.setLocked(false);
       render();
     }
   }

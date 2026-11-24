@@ -16,6 +16,18 @@ export const NARROWBAND: AnalysisSettings = { mode: 'narrowband', windowLengthMs
 export const MIN_WINDOW_LENGTH_MS = 1;
 export const MAX_WINDOW_LENGTH_MS = 100;
 
+/**
+ * Settings for a mode. `customMs` is used only for Custom; it is clamped to
+ * 1–100 ms and rounded to 0.1 ms.
+ */
+export function analysisForMode(mode: AnalysisMode, customMs: number): AnalysisSettings {
+  if (mode === 'wideband') return WIDEBAND;
+  if (mode === 'narrowband') return NARROWBAND;
+  if (!Number.isFinite(customMs)) throw new RangeError(`FFT Window Length must be a number, got ${customMs}`);
+  const clamped = Math.min(MAX_WINDOW_LENGTH_MS, Math.max(MIN_WINDOW_LENGTH_MS, customMs));
+  return { mode: 'custom', windowLengthMs: Math.round(clamped * 10) / 10 };
+}
+
 /** Label shown in the Stack header, e.g. "Wideband 4 ms". */
 export function analysisLabel(settings: AnalysisSettings): string {
   const name = settings.mode === 'wideband' ? 'Wideband' : settings.mode === 'narrowband' ? 'Narrowband' : 'Custom';
