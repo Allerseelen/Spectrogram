@@ -28,9 +28,10 @@ export function frameGeometry(sampleRate: number, settings: AnalysisSettings): F
   const effectiveS = settings.windowLengthMs / 1000;
   const windowSamples = Math.max(2, Math.round(2 * effectiveS * sampleRate));
   const fftSize = nextPowerOfTwo(windowSamples);
-  // Time step chosen automatically (SPEC §5): a quarter of the effective
-  // window, but never below 1 ms.
-  const hopSamples = Math.max(1, Math.round(Math.max(effectiveS / 4, MIN_TIME_STEP_S) * sampleRate));
+  // Time step chosen automatically (SPEC §5): Praat's oversampling limit,
+  // L / (8 * sqrt(pi)), but never below 1 ms. Wideband 1 ms, Narrowband 2.82 ms.
+  const step = Math.max(effectiveS / (8 * Math.sqrt(Math.PI)), MIN_TIME_STEP_S);
+  const hopSamples = Math.max(1, Math.round(step * sampleRate));
   return {
     sampleRate,
     windowSamples,

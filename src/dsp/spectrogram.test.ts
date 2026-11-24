@@ -46,4 +46,9 @@ describe('computeSpectrogram', () => {
     expect(spec.timeStep).toBeCloseTo(0.001, 6);
     expect(spec.duration).toBeCloseTo(1, 3);
   });
+
+  it('chooses the Narrowband time step from the window length (Praat: L / (8 sqrt(pi)) = 2.82 ms)', () => {
+    const spec = computeSpectrogram(tone(1000, 1, 48000), 48000, NARROWBAND);
+    expect(spec.timeStep).toBeCloseTo(0.00282, 4);
+  });
 });
