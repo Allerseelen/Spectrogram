@@ -3,6 +3,10 @@ import { startRecording, type ActiveRecording } from './audio/recorder';
 import { DEFAULT_STACK_SETTINGS, type StackSettings } from './stack/stackSettings';
 import { TrackView } from './ui/trackView';
 import { AnalysisClient } from './worker/analysisClient';
+import { playbackShortcut } from './playback/shortcuts';
+import { TrackPlayback } from './playback/trackPlayback';
+import { WebAudioOutput } from './playback/webAudioOutput';
+import { TrackPlaybackView } from './ui/trackPlaybackView';
 
 /**
  * Wires the page together. Walking skeleton: one Track, one Record/Stop
@@ -28,6 +32,11 @@ export function createApp(root: HTMLElement): void {
 
   const track = new TrackView('Track 1', settings);
   root.append(header, track.element);
+  const output = new WebAudioOutput();
+  const playback = new TrackPlayback(output);
+  new TrackPlaybackView(playback, track);
+  // Until the Stack exists (ticket #3), the single Track is the Selected Track.
+  const selectedPlayback = (): TrackPlayback | null => playback;
 
   let active: ActiveRecording | null = null;
   let starting = false;
@@ -41,6 +50,7 @@ export function createApp(root: HTMLElement): void {
   async function record(): Promise<void> {
     starting = true;
     status.textContent = '';
+    playback.setRecording(null);
     render();
     try {
       active = await startRecording({
@@ -61,6 +71,7 @@ export function createApp(root: HTMLElement): void {
     try {
       const result = await active.done;
       track.setSpectrogram(result.spectrogram);
+      playback.setRecording(result.recording);
       const seconds = result.recording.samples.length / result.recording.sampleRate;
       status.textContent = `Recorded ${seconds.toFixed(2)} s at ${result.recording.sampleRate} Hz`;
     } catch (err) {
@@ -74,6 +85,17 @@ export function createApp(root: HTMLElement): void {
   recordButton.addEventListener('click', () => {
     if (active) active.stop();
     else void record();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const target = e.target as HTMLElement | null;
+    const inTextField = !!target && (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA');
+    const command = playbackShortcut({ key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, inTextField });
+    if (!command) return;
+    e.preventDefault(); // no page scroll, no click on a focused button
+    if (command === 'stop' && active) active.stop(); // Esc also stops recording (SPEC §2)
+    else if (command === 'stop') selectedPlayback()?.stop();
+    else if (!active) selectedPlayback()?.toggle();
   });
   render();
 }

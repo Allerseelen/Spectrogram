@@ -13,6 +13,7 @@ Browser spectrogram tool for a speech and hearing science course. Spec: `docs/SP
 - `src/render/`: pure rendering (colormaps, frequency and time axes, `renderSpectrogramImage` to RGBA). No DOM.
 - `src/audio/`: microphone capture (AudioWorklet) and recording buffers.
 - `src/worker/`: analysis Web Worker, its message protocol, and the main-thread `AnalysisClient`.
+- `src/playback/`: per-Track playback (`TrackPlayback` over an `AudioOutput`; `WebAudioOutput` is the browser one), Region and pointer-gesture math, keyboard shortcuts. DOM-free except `webAudioOutput.ts`.
 - `src/stack/`: Stack-wide settings and state.
 - `src/ui/`: DOM and canvas views. `src/app.ts` wires everything; keep it thin.
 

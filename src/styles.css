@@ -56,3 +56,16 @@ button:disabled { opacity: 0.5; cursor: default; }
   width: 100%;
   height: var(--track-height);
 }
+
+/* Playback (SPEC §6) */
+.track { --playhead: #00e5ff; }
+.transport { display: flex; gap: 8px; margin-bottom: 6px; }
+.track-plot { position: relative; }
+.track-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
