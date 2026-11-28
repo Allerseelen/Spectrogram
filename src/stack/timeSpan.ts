@@ -49,6 +49,16 @@ export function fitToSignal(store: StackSettingsStore, tracks: Iterable<{ readon
 }
 
 /**
+ * Recording is about to start: if the Time Span is narrower than the
+ * recording limit (only possible after Fit to signal), widen it to the
+ * limit so the live Spectrogram stays on the axis. Call before locking.
+ */
+export function holdRecording(store: StackSettingsStore): void {
+  const { timeSpanS, recordingLimitS } = store.settings;
+  if (timeSpanS < recordingLimitS) store.update({ timeSpanS: recordingLimitS });
+}
+
+/**
  * A new Track just finished recording: if it runs past the Time Span (only
  * possible after Fit to signal), widen the Time Span to fit it.
  */
