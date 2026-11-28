@@ -101,3 +101,25 @@ button:disabled { opacity: 0.5; cursor: default; }
 .frequency-range { display: inline-flex; align-items: center; gap: 4px; }
 .frequency-input { font: inherit; padding: 4px 6px; width: 5.5em; }
 .preset-button { min-width: 0; padding: 4px 12px; }
+
+/* Recording polish (SPEC §2) */
+.level-meter { display: inline-flex; align-items: center; gap: 8px; }
+.level-meter[hidden] { display: none; }
+.level-meter-track {
+  width: 160px;
+  height: 16px;
+  border: 2px solid var(--fg);
+  border-radius: 4px;
+  background: #e8e8e8;
+  overflow: hidden;
+}
+.level-meter-bar { height: 100%; width: 0; background: #2e9e4f; }
+.level-meter.clipping .level-meter-bar { background: var(--danger); }
+.level-meter-clip {
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--muted);
+  border: 2px solid currentColor;
+}
+.level-meter-clip.active { color: #fff; background: var(--danger); border-color: var(--danger); }

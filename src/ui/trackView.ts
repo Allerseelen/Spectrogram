@@ -40,6 +40,11 @@ export class TrackView {
     new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
   }
 
+  /** The Spectrogram currently shown, if any. */
+  get currentSpectrogram(): Spectrogram | null {
+    return this.spectrogram;
+  }
+
   setSpectrogram(spec: Spectrogram | null): void {
     this.spectrogram = spec;
     this.requestDraw();
@@ -48,6 +53,11 @@ export class TrackView {
   setSettings(settings: StackSettings): void {
     this.settings = settings;
     this.requestDraw();
+  }
+
+  /** The Spectrogram with its axes as drawn on screen (for Export Stack PNG). */
+  get image(): HTMLCanvasElement {
+    return this.canvas;
   }
 
   /** The time shown across the Spectrogram (zoom will narrow it). */
