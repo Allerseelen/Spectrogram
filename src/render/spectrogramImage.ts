@@ -28,7 +28,8 @@ export const DYNAMIC_RANGE_DB = 70;
 /**
  * Render a Spectrogram into an RGBA image. Time runs left to right from
  * `startS`; columns after the end of the Recording stay transparent, so a
- * Recording in progress draws left to right without scrolling. Levels are
+ * Recording in progress draws left to right without scrolling. Rows above
+ * the Track's own Nyquist frequency stay transparent too. Levels are
  * normalized to the Spectrogram's own peak (SPEC §5).
  *
  * When a pixel spans several frames, the loudest level of each bin is used,
@@ -48,11 +49,16 @@ export function renderSpectrogramImage(spec: Spectrogram, view: SpectrogramView)
   // and the whole bins the row covers. A row narrower than a bin interpolates
   // at its centre; a wider one (high frequencies on Log, Bark, Mel) takes the
   // loudest covered bin, so narrow harmonics are not lost between rows.
-  const toBin = (unit: number) => Math.min(binCount - 1, Math.max(0, unitToFrequency(view.frequencyAxis, unit) / binHz));
+  // Rows centred above this Track's Nyquist frequency (the top bin) have no
+  // data and stay transparent.
+  const rawBin = (unit: number) => unitToFrequency(view.frequencyAxis, unit) / binHz;
+  const toBin = (unit: number) => Math.min(binCount - 1, Math.max(0, rawBin(unit)));
   const rowBin = new Float64Array(height);
   const rowFirst = new Int32Array(height);
   const rowLast = new Int32Array(height);
+  const rowBlank = new Uint8Array(height);
   for (let y = 0; y < height; y++) {
+    rowBlank[y] = rawBin(1 - (y + 0.5) / height) > binCount - 1 ? 1 : 0;
     rowBin[y] = toBin(1 - (y + 0.5) / height);
     const lo = toBin(1 - (y + 1) / height);
     const hi = toBin(1 - y / height);
@@ -78,6 +84,7 @@ export function renderSpectrogramImage(spec: Spectrogram, view: SpectrogramView)
       for (let k = 0; k < binCount; k++) if (levels[k] > column[k]) column[k] = levels[k];
     }
     for (let y = 0; y < height; y++) {
+      if (rowBlank[y]) continue;
       let db: number;
       if (rowLast[y] >= 0) {
         db = column[rowFirst[y]];

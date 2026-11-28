@@ -48,6 +48,15 @@ describe('renderSpectrogramImage', () => {
     expect(Math.abs(brightestRow(img, 10) - expectedRow)).toBeLessThanOrEqual(2);
   });
 
+  it("leaves rows above the Track's own Nyquist frequency blank instead of repeating the top bin", () => {
+    // 16 kHz audio has nothing above 8 kHz; the axis runs to 10 kHz.
+    const spec = computeSpectrogram(signal(2, [{ from: 0, to: 2, hz: 7900, amp: 0.5 }]), SR, WIDEBAND);
+    const img = renderSpectrogramImage(spec, VIEW);
+    const nyquistRow = (1 - (8000 - 20) / (10000 - 20)) * VIEW.height; // ~20
+    for (let y = 0; y < Math.floor(nyquistRow) - 1; y++) expect(pixel(img, 10, y)[3], `row ${y}`).toBe(0);
+    for (let y = Math.ceil(nyquistRow) + 1; y < VIEW.height; y++) expect(pixel(img, 10, y)[3], `row ${y}`).toBe(255);
+  });
+
   it('draws a tone at its height on a Log axis', () => {
     const spec = computeSpectrogram(signal(2, [{ from: 0, to: 2, hz: 1000, amp: 0.5 }]), SR, WIDEBAND);
     const axis = { scale: 'log', minHz: 20, maxHz: 8000 } as const;
