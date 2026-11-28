@@ -8,13 +8,23 @@ import { createSettingsControls } from './ui/settingsControls';
 import { StackView } from './ui/stackView';
 import { AnalysisClient } from './worker/analysisClient';
 import { WebAudioOutput } from './playback/webAudioOutput';
+import { ModulationPreview } from './playback/modulationPreview';
+import { ModulationPanel } from './ui/modulationPanel';
+import { ModulationClient } from './worker/modulationClient';
 
 /** Wires the page together: Stack header, the Stack of Tracks, shortcuts. */
 export function createApp(root: HTMLElement): void {
   const store = new StackSettingsStore();
   const client = new AnalysisClient();
   const stack = new Stack();
-  const stackView = new StackView(stack, () => store.settings, new WebAudioOutput());
+  const output = new WebAudioOutput();
+  const stackView = new StackView(stack, () => store.settings, output);
+  const modulation = new ModulationClient();
+  const modulationPanel = new ModulationPanel(
+    stack,
+    new ModulationPreview(output, (recording, params) => modulation.modulate(recording, params)),
+    () => stackView.stopPlayback(),
+  );
 
   root.innerHTML = '';
   const header = document.createElement('header');
@@ -30,7 +40,7 @@ export function createApp(root: HTMLElement): void {
     status: (message) => { status.textContent = message; },
   });
   header.append(recordControl.button, ...createSettingsControls(store), createFrequencyAxisControls(store), status);
-  root.append(header, stackView.element);
+  root.append(header, modulationPanel.element, stackView.element);
 
   // Stack settings are locked while any Track records (SPEC §2).
   stack.subscribe((e) => {
@@ -57,7 +67,7 @@ export function createApp(root: HTMLElement): void {
     } else if (action === 'stop') {
       event.preventDefault();
       if (recordControl.isRecording) recordControl.stop();
-      else stackView.stopPlayback();
+      else { stackView.stopPlayback(); modulationPanel.stop(); }
     } else if (action === 'play-pause-selected') {
       event.preventDefault(); // no page scroll, no click on a focused button
       const selected = stack.selectedTrack;

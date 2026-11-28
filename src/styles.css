@@ -100,3 +100,45 @@ button:disabled { opacity: 0.5; cursor: default; }
 .frequency-range { display: inline-flex; align-items: center; gap: 4px; }
 .frequency-input { font: inherit; padding: 4px 6px; width: 5.5em; }
 .preset-button { min-width: 0; padding: 4px 12px; }
+
+/* Modulation panel (SPEC §9) */
+.modulation-panel {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.modulation-panel[hidden] { display: none; }
+.modulation-title { font-size: 1em; margin: 0; }
+.modulation-slider { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+.slider-track { position: relative; display: inline-block; width: 28em; max-width: 60vw; padding-bottom: 1.2em; }
+.slider-track input { position: relative; width: 100%; margin: 0; background: transparent; }
+.slider-zone {
+  position: absolute;
+  top: 0;
+  height: 1.4em;
+  background: rgba(31, 95, 191, 0.18);
+  border-left: 2px solid var(--accent);
+  border-right: 2px solid var(--accent);
+}
+.slider-scale {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7em;
+  font-weight: 400;
+  color: var(--muted);
+}
+.modulation-value { min-width: 4.5em; font-variant-numeric: tabular-nums; }
+.modulation-message { color: var(--danger); }
