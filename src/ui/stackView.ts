@@ -5,6 +5,8 @@ import type { StackSettings } from '../stack/stackSettings';
 import type { Recording } from '../audio/recorder';
 import type { AudioOutput } from '../playback/audioOutput';
 import { TrackPlayback } from '../playback/trackPlayback';
+import type { Region } from '../playback/region';
+import { TimeZoom } from '../stack/timeZoom';
 import { TrackNameField } from './trackNameField';
 import { TrackPlaybackView } from './trackPlaybackView';
 import { TrackView } from './trackView';
@@ -25,7 +27,10 @@ interface TrackEntry {
  */
 export class StackView {
   readonly element: HTMLElement;
+  /** The time every Track shows (SPEC §4); zooming redraws them all. */
+  readonly zoom: TimeZoom;
   private readonly entries = new Map<TrackId, TrackEntry>();
+  private readonly regionListeners = new Set<() => void>();
 
   /**
    * `settings` reads the current Stack settings (for Tracks added later);
@@ -38,6 +43,13 @@ export class StackView {
   ) {
     this.element = document.createElement('div');
     this.element.className = 'stack';
+    this.zoom = new TimeZoom(settings().timeSpanS);
+    this.zoom.subscribe(() => {
+      for (const { view, playbackView } of this.entries.values()) {
+        view.requestDraw();
+        playbackView.refresh();
+      }
+    });
     for (const [index, track] of stack.tracks.entries()) this.add(track.id, track.name, index);
     stack.subscribe((e) => this.onEvent(e));
   }
@@ -50,6 +62,18 @@ export class StackView {
   /** A Track's Play / Pause / Stop, playhead and Region. */
   playback(id: TrackId): TrackPlayback | null {
     return this.entries.get(id)?.playback ?? null;
+  }
+
+  /** The Selected Track's Region, for Zoom to Region. */
+  selectedRegion(): Region | null {
+    const id = this.stack.selectedTrack?.id;
+    return id === undefined ? null : this.entries.get(id)?.playback.region ?? null;
+  }
+
+  /** Call `listener` whenever the Selected Track or any Track's playback (and Region) may have changed. */
+  onRegionChange(listener: () => void): () => void {
+    this.regionListeners.add(listener);
+    return () => this.regionListeners.delete(listener);
   }
 
   /** Stop every Track's playback (Esc). */
@@ -99,17 +123,21 @@ export class StackView {
         this.entries.delete(e.trackId);
         break;
       case 'recording-changed':
-        if (e.recordingId !== null) this.stopPlayback(); // keep playback out of the microphone
+        if (e.recordingId !== null) {
+          this.stopPlayback(); // keep playback out of the microphone
+          this.zoom.reset(); // a new Recording draws from t = 0 across the whole Time Span
+        }
         this.refreshStates();
         break;
       case 'selection-changed':
         this.refreshStates();
+        this.notifyRegionChange();
         break;
     }
   }
 
   private add(id: TrackId, name: string, index: number): void {
-    const view = new TrackView(name, this.settings());
+    const view = new TrackView(name, this.settings(), () => this.zoom.view);
     const field = new TrackNameField(name, (value) => this.stack.rename(id, value));
     view.nameElement.replaceChildren(field.element);
     view.element.addEventListener('click', () => this.stack.select(id));
@@ -118,6 +146,7 @@ export class StackView {
     playback.setRecording(recording);
     // One Track sounds at a time: starting one pauses the others.
     playback.onChange(() => {
+      this.notifyRegionChange();
       if (playback.state !== 'playing') return;
       for (const other of this.entries.values()) if (other.playback !== playback) other.playback.pause();
     });
@@ -125,6 +154,10 @@ export class StackView {
     this.entries.set(id, { view, name: field, playback, playbackView, recording });
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
     this.refreshStates();
+  }
+
+  private notifyRegionChange(): void {
+    for (const listener of this.regionListeners) listener();
   }
 
   private refreshStates(): void {

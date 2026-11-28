@@ -100,3 +100,17 @@ button:disabled { opacity: 0.5; cursor: default; }
 .frequency-range { display: inline-flex; align-items: center; gap: 4px; }
 .frequency-input { font: inherit; padding: 4px 6px; width: 5.5em; }
 .preset-button { min-width: 0; padding: 4px 12px; }
+
+/* Zoom (SPEC §4) */
+.zoom-controls { display: inline-flex; align-items: center; gap: 6px; }
+.zoom-button { min-width: 0; padding: 4px 12px; }
+.zoom-scrollbar {
+  position: sticky; /* stays at the bottom of the window while a tall Stack scrolls */
+  bottom: 0;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  background: var(--bg);
+  padding-top: 4px;
+}
+.zoom-scrollbar[hidden] { display: none; }
+.zoom-scrollbar-content { height: 1px; }
