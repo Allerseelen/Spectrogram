@@ -7,6 +7,8 @@ import type { AudioOutput } from '../playback/audioOutput';
 import { StackPlayback } from '../playback/stackPlayback';
 import { TrackPlayback } from '../playback/trackPlayback';
 import { deleteTrackPrompt } from '../stack/trackManagement';
+import type { Region } from '../playback/region';
+import { TimeZoom } from '../stack/timeZoom';
 import { exportTrackWav, type TrackImage } from './stackExport';
 import { TrackNameField } from './trackNameField';
 import { TrackHoverView } from './trackHoverView';
@@ -36,8 +38,11 @@ export class StackView {
   readonly element: HTMLElement;
   /** Play Stack: every Track top to bottom (SPEC §6). */
   readonly stackPlayback: StackPlayback;
+  /** The time every Track shows (SPEC §4); zooming redraws them all. */
+  readonly zoom: TimeZoom;
   private readonly entries = new Map<TrackId, TrackEntry>();
   private readonly reorder: TrackReorder;
+  private readonly regionListeners = new Set<() => void>();
 
   /**
    * `settings` reads the current Stack settings (for Tracks added later);
@@ -56,6 +61,14 @@ export class StackView {
     this.stackPlayback.onChange(() => this.showStackPlaybackTrack());
     this.reorder = new TrackReorder(stack, () =>
       stack.tracks.flatMap((t) => this.entries.get(t.id)?.view.element ?? []));
+    this.zoom = new TimeZoom(settings().timeSpanS);
+    this.zoom.subscribe(() => {
+      for (const { view, playbackView, hover } of this.entries.values()) {
+        view.requestDraw();
+        playbackView.refresh();
+        hover.refresh();
+      }
+    });
     for (const [index, track] of stack.tracks.entries()) this.add(track.id, track.name, index);
     stack.subscribe((e) => this.onEvent(e));
   }
@@ -68,6 +81,18 @@ export class StackView {
   /** A Track's Play / Pause / Stop, playhead and Region. */
   playback(id: TrackId): TrackPlayback | null {
     return this.entries.get(id)?.playback ?? null;
+  }
+
+  /** The Selected Track's Region, for Zoom to Region. */
+  selectedRegion(): Region | null {
+    const id = this.stack.selectedTrack?.id;
+    return id === undefined ? null : this.entries.get(id)?.playback.region ?? null;
+  }
+
+  /** Call `listener` whenever the Selected Track or any Track's playback (and Region) may have changed. */
+  onRegionChange(listener: () => void): () => void {
+    this.regionListeners.add(listener);
+    return () => this.regionListeners.delete(listener);
   }
 
   /** Stop Play Stack and every Track's playback (Esc). */
@@ -134,17 +159,21 @@ export class StackView {
         break;
       }
       case 'recording-changed':
-        if (e.recordingId !== null) this.stopPlayback(); // keep playback out of the microphone
+        if (e.recordingId !== null) {
+          this.stopPlayback(); // keep playback out of the microphone
+          this.zoom.reset(); // a new Recording draws from t = 0 across the whole Time Span
+        }
         this.refreshStates();
         break;
       case 'selection-changed':
         this.refreshStates();
+        this.notifyRegionChange();
         break;
     }
   }
 
   private add(id: TrackId, name: string, index: number): void {
-    const view = new TrackView(name, this.settings());
+    const view = new TrackView(name, this.settings(), () => this.zoom.view);
     const field = new TrackNameField(name, (value) => this.stack.rename(id, value));
     view.nameElement.replaceChildren(field.element);
     const deleteButton = this.createDeleteButton(id);
@@ -158,6 +187,7 @@ export class StackView {
     playback.setRecording(recording);
     // One Track sounds at a time: starting one pauses the others.
     playback.onChange(() => {
+      this.notifyRegionChange();
       if (playback.state !== 'playing') return;
       for (const other of this.entries.values()) if (other.playback !== playback) other.playback.pause();
     });
@@ -185,6 +215,10 @@ export class StackView {
       if (track && window.confirm(deleteTrackPrompt(track))) this.stack.remove(id);
     });
     return button;
+  }
+
+  private notifyRegionChange(): void {
+    for (const listener of this.regionListeners) listener();
   }
 
   private setCrosshair(timeS: number | null): void {

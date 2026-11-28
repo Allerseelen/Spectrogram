@@ -13,6 +13,7 @@ import { createSettingsControls } from './ui/settingsControls';
 import { createStackSizeWarning } from './ui/stackSizeWarning';
 import { StackView } from './ui/stackView';
 import { createTimeSpanControls } from './ui/timeSpanControls';
+import { attachWheelZoom, createZoomControls, createZoomScrollbar } from './ui/zoomControls';
 import { AnalysisClient } from './worker/analysisClient';
 import { WebAudioOutput } from './playback/webAudioOutput';
 
@@ -54,10 +55,13 @@ export function createApp(root: HTMLElement): void {
     ...createSettingsControls(store),
     createFrequencyAxisControls(store),
     createTimeSpanControls(store, stack),
+    createZoomControls(stackView),
     exportStack,
     status,
   );
-  root.append(header, createStackSizeWarning(stack), stackView.element);
+  root.append(header, createStackSizeWarning(stack), stackView.element, createZoomScrollbar(stackView.zoom));
+  attachWheelZoom(stackView.element, stackView.zoom);
+  store.subscribe(({ settings }) => stackView.zoom.setTimeSpan(settings.timeSpanS)); // zoom stays inside the Time Span
   warnBeforeClose(window, () => stack.tracks.length);
 
   // Stack settings are locked while any Track records (SPEC §2).

@@ -24,7 +24,8 @@ export class TrackView {
   private settings: StackSettings;
   private pending = false;
 
-  constructor(name: string, settings: StackSettings) {
+  /** `view` reads the Stack-wide zoom (see stack/timeZoom.ts); without it the whole Time Span shows. */
+  constructor(name: string, settings: StackSettings, private readonly view?: () => TimeView) {
     this.settings = settings;
     this.element = document.createElement('section');
     this.element.className = 'track';
@@ -60,9 +61,9 @@ export class TrackView {
     return this.canvas;
   }
 
-  /** The time shown across the Spectrogram (zoom will narrow it). */
+  /** The time shown across the Spectrogram: the Time Span, or less when zoomed. */
   timeView(): TimeView {
-    return { startS: 0, endS: this.settings.timeSpanS };
+    return this.view?.() ?? { startS: 0, endS: this.settings.timeSpanS };
   }
 
   /** The frequency axis the Spectrogram is drawn on. */
@@ -102,12 +103,14 @@ export class TrackView {
     ctx.fillStyle = plotBg;
     ctx.fillRect(plot.x, plot.y, plot.w, plot.h);
 
-    const { timeSpanS, frequencyAxis, colormap } = this.settings;
+    const { frequencyAxis, colormap } = this.settings;
+    const view = this.timeView();
     if (this.spectrogram && this.spectrogram.frameCount > 0) {
       const image = renderSpectrogramImage(this.spectrogram, {
         width: Math.round(plot.w * dpr),
         height: Math.round(plot.h * dpr),
-        timeSpanS,
+        timeSpanS: view.endS - view.startS,
+        startS: view.startS,
         frequencyAxis,
         colormap,
         dynamicRangeDb: DYNAMIC_RANGE_DB,
@@ -147,7 +150,7 @@ export class TrackView {
     // Time axis (bottom).
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    for (const tick of timeTicks(timeSpanS)) {
+    for (const tick of timeTicks(view.endS, view.startS)) {
       const x = plot.x + plot.w * tick.unit;
       ctx.beginPath();
       ctx.moveTo(Math.round(x) + 0.5, plot.y + plot.h);
