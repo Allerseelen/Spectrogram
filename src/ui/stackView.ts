@@ -8,6 +8,7 @@ import { TrackPlayback } from '../playback/trackPlayback';
 import { deleteTrackPrompt } from '../stack/trackManagement';
 import { exportTrackWav, type TrackImage } from './stackExport';
 import { TrackNameField } from './trackNameField';
+import { TrackHoverView } from './trackHoverView';
 import { TrackPlaybackView } from './trackPlaybackView';
 import { TrackReorder } from './trackReorder';
 import { TrackView } from './trackView';
@@ -19,6 +20,7 @@ interface TrackEntry {
   readonly playbackView: TrackPlaybackView;
   readonly deleteButton: HTMLButtonElement;
   readonly exportButton: HTMLButtonElement;
+  readonly hover: TrackHoverView;
   /** The Recording `playback` holds, to spot when the Track's Recording changes. */
   recording: Recording | null;
 }
@@ -85,10 +87,10 @@ export class StackView {
     return stack.tracks.flatMap((track) => {
       const entry = this.entries.get(track.id);
       if (!entry) return [];
-      const { view, playbackView } = entry;
+      const { view, playbackView, hover } = entry;
       return [{
         get recording() { return stack.track(track.id)?.recording ?? null; },
-        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); },
+        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); hover.refresh(); },
         setSpectrogram: (spec: Spectrogram | null) => view.setSpectrogram(spec),
       }];
     });
@@ -154,7 +156,9 @@ export class StackView {
     const playbackView = new TrackPlaybackView(playback, view);
     const exportButton = this.createExportButton(id, recording === null);
     playbackView.controls.append(exportButton);
-    this.entries.set(id, { view, name: field, playback, playbackView, deleteButton, exportButton, recording });
+    // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
+    const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
+    this.entries.set(id, { view, name: field, playback, playbackView, deleteButton, exportButton, hover, recording });
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
     this.refreshStates();
   }
@@ -173,6 +177,10 @@ export class StackView {
       if (track && window.confirm(deleteTrackPrompt(track))) this.stack.remove(id);
     });
     return button;
+  }
+
+  private setCrosshair(timeS: number | null): void {
+    for (const { hover } of this.entries.values()) hover.setCrosshair(timeS);
   }
 
   /** Export Track (SPEC §8): saves the Track's Recording as WAV. */
