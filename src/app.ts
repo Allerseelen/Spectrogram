@@ -44,7 +44,7 @@ export function createApp(root: HTMLElement): void {
   });
   const exportStack = createExportStackButton(stack, stackView, (message) => { status.textContent = message; });
   header.append(
-    recordControl.button,
+    ...recordControl.elements,
     ...importControl.elements,
     ...createSettingsControls(store),
     createFrequencyAxisControls(store),

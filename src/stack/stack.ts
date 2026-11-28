@@ -29,6 +29,8 @@ export class Stack {
   private list: Track[] = [];
   private nextId: TrackId = 1;
   private recordingId: TrackId | null = null;
+  /** While re-recording an existing Track: the Recording it held, restored if abandoned. */
+  private replacedRecording: { readonly recording: Recording | null } | null = null;
   private selectedId: TrackId | null = null;
   private readonly listeners = new Set<StackListener>();
 
@@ -98,19 +100,46 @@ export class Stack {
     return track;
   }
 
-  /** Store the finished Recording on the recording Track and end recording. */
+  /**
+   * Record again into an existing Track (SPEC §2): its Recording is cleared
+   * while recording, and it becomes the Selected Track. Ask the user before
+   * calling this on a Track that holds a Recording.
+   */
+  startReRecording(id: TrackId): Track {
+    if (this.recordingId !== null) throw new Error('A Track is already recording');
+    const existing = this.find(id);
+    if (!existing) throw new Error(`No Track with id ${id}`);
+    this.replacedRecording = { recording: existing.recording };
+    const track = existing.recording === null ? existing : this.replace(id, { recording: null });
+    this.setSelected(id);
+    this.setRecording(id);
+    return track;
+  }
+
+  /** Store the finished Recording on the recording Track (replacing any old one) and end recording. */
   finishRecording(recording: Recording): Track {
     const id = this.recordingId;
     if (id === null) throw new Error('No Track is recording');
+    this.replacedRecording = null;
     const track = this.replace(id, { recording });
     this.setRecording(null);
     return track;
   }
 
-  /** Drop the recording Track (recording could not start or failed). No-op if none. */
+  /**
+   * Recording could not start or failed. A new Track is dropped; a
+   * re-recorded Track gets its old Recording back. No-op if none is recording.
+   */
   abandonRecording(): void {
     const id = this.recordingId;
     if (id === null) return;
+    const replaced = this.replacedRecording;
+    this.replacedRecording = null;
+    if (replaced) {
+      if (replaced.recording !== null) this.replace(id, { recording: replaced.recording });
+      this.setRecording(null);
+      return;
+    }
     if (this.selectedId === id) this.setSelected(null);
     this.setRecording(null);
     this.list = this.list.filter((t) => t.id !== id);
