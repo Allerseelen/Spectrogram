@@ -9,7 +9,7 @@ import type { ModulationParams, SourceAnalysis } from '../modulation/modulate';
  */
 export type ModulationRequest =
   /** `f0ShiftCents`: a Derived Track's F0 Shift, to search F0 around it (default 0). */
-  | { type: 'analyse'; jobId: number; sampleRate: number; samples: Float32Array; f0ShiftCents?: number }
+  | { type: 'analyze'; jobId: number; sampleRate: number; samples: Float32Array; f0ShiftCents?: number }
   | {
     type: 'modulate';
     jobId: number;
@@ -20,6 +20,6 @@ export type ModulationRequest =
   };
 
 export type ModulationResponse =
-  | { type: 'analysed'; jobId: number; analysis: SourceAnalysis }
+  | { type: 'analyzed'; jobId: number; analysis: SourceAnalysis }
   | { type: 'modulated'; jobId: number; samples: Float32Array }
   | { type: 'error'; jobId: number; message: string };

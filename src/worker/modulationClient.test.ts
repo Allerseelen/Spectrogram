@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Recording } from '../audio/recorder';
-import { analyseSource, modulate } from '../modulation/modulate';
+import { analyzeSource, modulate } from '../modulation/modulate';
 import { syntheticVowel } from '../modulation/testSignals';
 import { ModulationClient, type ModulationPort } from './modulationClient';
 import { createModulationHost } from './modulationHost';
@@ -34,19 +34,19 @@ describe('ModulationClient', () => {
     expect(RECORDING.samples).toEqual(copy);
   });
 
-  it('analyses each Recording once, however often it is modulated', async () => {
+  it('analyzes each Recording once, however often it is modulated', async () => {
     const port = hostPort();
     const client = new ModulationClient(port);
     await Promise.all([client.modulate(RECORDING, { f0ShiftCents: 100 }), client.modulate(RECORDING, { f0ShiftCents: -100 })]);
     await client.modulate(RECORDING, { f0ShiftCents: 300 });
-    expect(port.requests.filter((t) => t === 'analyse')).toHaveLength(1);
-    expect(await client.analyse(RECORDING)).toEqual(analyseSource(RECORDING.samples, FS));
+    expect(port.requests.filter((t) => t === 'analyze')).toHaveLength(1);
+    expect(await client.analyze(RECORDING)).toEqual(analyzeSource(RECORDING.samples, FS));
   });
 
-  it("analyses a Derived Track's Recording around its F0 Shift", async () => {
+  it("analyzes a Derived Track's Recording around its F0 Shift", async () => {
     const client = new ModulationClient(hostPort());
     const derived: Recording = { sampleRate: FS, samples: RECORDING.samples.slice() };
-    expect(await client.analyse(derived, 2400)).toEqual(analyseSource(derived.samples, FS, 2400));
+    expect(await client.analyze(derived, 2400)).toEqual(analyzeSource(derived.samples, FS, 2400));
   });
 
   it('rejects when the worker reports an error', async () => {

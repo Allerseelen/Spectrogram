@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyseSource, modulate } from './modulate';
+import { analyzeSource, modulate } from './modulate';
 import { measureF0, type F0Contour } from './pitch';
 import { concat, lpcPeaks, median, noise, rms, syntheticVowel } from './testSignals';
 
@@ -26,7 +26,7 @@ describe('modulate: F0 Shift', () => {
 
   it('shifts down an octave and by a fifth', () => {
     const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 200 });
-    const analysis = analyseSource(vowel, FS);
+    const analysis = analyzeSource(vowel, FS);
     expectWithin(medianF0(measureF0(modulate(vowel, FS, { f0ShiftCents: -1200 }, analysis), FS), 0.2, 0.8), 100, 0.01);
     expectWithin(medianF0(measureF0(modulate(vowel, FS, { f0ShiftCents: 700 }, analysis), FS), 0.2, 0.8), 299.66, 0.01);
   });
@@ -35,16 +35,16 @@ describe('modulate: F0 Shift', () => {
     const FS16 = 16000;
     const high = syntheticVowel({ sampleRate: FS16, durationS: 1, f0: 220 });
     const up = modulate(high, FS16, { f0ShiftCents: 2400 });
-    expectWithin(medianF0(analyseSource(up, FS16, 2400).pitch, 0.2, 0.8), 880, 0.02);
+    expectWithin(medianF0(analyzeSource(up, FS16, 2400).pitch, 0.2, 0.8), 880, 0.02);
 
     const low = syntheticVowel({ sampleRate: FS16, durationS: 1, f0: 120 });
     const down = modulate(low, FS16, { f0ShiftCents: -2400 });
-    expectWithin(medianF0(analyseSource(down, FS16, -2400).pitch, 0.2, 0.8), 30, 0.02);
+    expectWithin(medianF0(analyzeSource(down, FS16, -2400).pitch, 0.2, 0.8), 30, 0.02);
   });
 
   it('preserves the duration and sample count at every shift', () => {
     const vowel = syntheticVowel({ sampleRate: 44100, durationS: 0.7, f0: 160 });
-    const analysis = analyseSource(vowel, 44100);
+    const analysis = analyzeSource(vowel, 44100);
     for (const cents of [-2400, -1200, -300, 0, 450, 1200, 2400]) {
       const shifted = modulate(vowel, 44100, { f0ShiftCents: cents }, analysis);
       expect(shifted.length).toBe(vowel.length);
@@ -56,7 +56,7 @@ describe('modulate: F0 Shift', () => {
 
   it('keeps the formants where they were', () => {
     const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 120 });
-    const shifted = modulate(vowel, FS, { f0ShiftCents: 500 }, analyseSource(vowel, FS));
+    const shifted = modulate(vowel, FS, { f0ShiftCents: 500 }, analyzeSource(vowel, FS));
     const excerpt = (x: Float32Array) => x.subarray(0.3 * FS, 0.7 * FS);
     const before = lpcPeaks(excerpt(vowel), FS, 50, 4000);
     const after = lpcPeaks(excerpt(shifted), FS, 50, 4000);
@@ -103,7 +103,7 @@ describe('modulate: Formant Dispersion Scale', () => {
 
   it('leaves F0 where it was, whatever k', () => {
     const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 150 });
-    const analysis = analyseSource(vowel, FS);
+    const analysis = analyzeSource(vowel, FS);
     for (const k of [0.5, 0.8, 1.25, 2]) {
       const scaled = modulate(vowel, FS, { f0ShiftCents: 0, formantScale: k }, analysis);
       expectWithin(medianF0(measureF0(scaled, FS), 0.2, 0.8), 150, 0.01);
@@ -112,7 +112,7 @@ describe('modulate: Formant Dispersion Scale', () => {
 
   it('preserves the sample count and keeps sounding at the slider extremes and corners', () => {
     const signal = concat(syntheticVowel({ sampleRate: 44100, durationS: 0.5, f0: 110 }), noise(4410, 0.05), new Float32Array(2205));
-    const analysis = analyseSource(signal, 44100);
+    const analysis = analyzeSource(signal, 44100);
     for (const k of [0.25, 4]) {
       for (const cents of [-2400, 0, 2400]) {
         const out = modulate(signal, 44100, { f0ShiftCents: cents, formantScale: k }, analysis);

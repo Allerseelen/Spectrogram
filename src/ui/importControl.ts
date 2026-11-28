@@ -62,7 +62,7 @@ export class ImportControl {
     try {
       await analyzeAndShow(this.options, track.id, recording);
     } catch (err) {
-      status(`Could not analyse "${file.name}": ${(err as Error).message}`);
+      status(`Could not analyze "${file.name}": ${(err as Error).message}`);
     }
   }
 }

@@ -27,7 +27,7 @@ export const ZOOM_STEP = 2;
 /**
  * The stretch of the Time Span that every Track shows (SPEC §4). Zoom is
  * time-only and Stack-wide, so there is one of these per Stack. It is view
- * state, not a Stack setting: it never re-analyses. While a Track records
+ * state, not a Stack setting: it never re-analyzes. While a Track records
  * it is locked on the whole Time Span, so the live Spectrogram draws on a
  * fixed time axis (SPEC §2).
  */

@@ -24,7 +24,7 @@ export interface ActiveRecording {
 }
 
 /**
- * Record from the microphone for at most `maxSeconds`, analysing live in
+ * Record from the microphone for at most `maxSeconds`, analyzing live in
  * the worker. `onFrames` fires whenever new Spectrogram frames arrive.
  */
 export async function startRecording(options: {

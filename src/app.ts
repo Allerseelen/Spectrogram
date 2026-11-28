@@ -40,10 +40,10 @@ export function createApp(root: HTMLElement): void {
   // The F0 contour uses PSOLA's own F0 tracker and its per-Recording cache (SPEC §10).
   const stackView = new StackView(
     stack, () => store.settings, output,
-    (recording, f0ShiftCents) => modulation.analyse(recording, f0ShiftCents).then((a) => a.pitch),
+    (recording, f0ShiftCents) => modulation.analyze(recording, f0ShiftCents).then((a) => a.pitch),
     confirm,
   );
-  // Analyse a stored Recording in the worker (imports, Derived Tracks and settings redraws).
+  // Analyze a stored Recording in the worker (imports, Derived Tracks and settings redraws).
   const analyze: AnalyzeRecording = (recording, analysis) => {
     const job = client.start(recording.sampleRate, analysis);
     job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
@@ -101,7 +101,7 @@ export function createApp(root: HTMLElement): void {
     store.setLocked(e.recordingId !== null);
   });
 
-  // A settings change redraws every Track (re-analysing stored audio if needed).
+  // A settings change redraws every Track (re-analyzing stored audio if needed).
   const redraw = createStackRedraw(analyze);
   store.subscribe((change) => {
     redraw(change, stackView.redrawableTracks()).catch((err) => {

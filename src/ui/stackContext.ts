@@ -9,7 +9,7 @@ import type { StackView } from './stackView';
 export interface StackContext {
   readonly stack: Stack;
   readonly stackView: StackView;
-  /** Analyse a stored Recording in the worker. */
+  /** Analyze a stored Recording in the worker. */
   readonly analyze: AnalyzeRecording;
   /** The current Stack settings. */
   readonly settings: () => StackSettings;
@@ -20,9 +20,9 @@ export interface StackContext {
 }
 
 /**
- * Analyse a Track's stored Recording with the current analysis settings and
+ * Analyze a Track's stored Recording with the current analysis settings and
  * show the Spectrogram, unless the analysis settings changed meanwhile (the
- * Stack redraw has re-analysed the Track then) or the Track's Recording was
+ * Stack redraw has re-analyzed the Track then) or the Track's Recording was
  * replaced. Rejects if the analysis fails.
  */
 export async function analyzeAndShow(context: StackContext, trackId: TrackId, recording: Recording): Promise<void> {

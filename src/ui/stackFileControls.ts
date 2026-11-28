@@ -66,7 +66,7 @@ export function createStackFileControls(context: StackContext & { store: StackSe
     }
 
     stackView.stopPlayback();
-    // When the analysis settings change, the Stack redraw re-analyses every loaded Track.
+    // When the analysis settings change, the Stack redraw re-analyzes every loaded Track.
     const redrawAnalyses = !sameValue(store.settings.analysis, saved.settings.analysis);
     stack.restore(saved.tracks, saved.selectedIndex);
     store.update(saved.settings);
@@ -80,7 +80,7 @@ export function createStackFileControls(context: StackContext & { store: StackSe
       try {
         await analyzeAndShow(context, track.id, recording);
       } catch (err) {
-        status(`Could not analyse "${track.name}": ${(err as Error).message}`);
+        status(`Could not analyze "${track.name}": ${(err as Error).message}`);
       }
     }));
   }

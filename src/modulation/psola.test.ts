@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyseSource } from './modulate';
+import { analyzeSource } from './modulate';
 import { measureF0 } from './pitch';
 import { psola } from './psola';
 import { median, rms, syntheticVowel } from './testSignals';
@@ -9,7 +9,7 @@ const FS = 48000;
 describe('psola duration factor (for the Formant Dispersion Scale, up to 4x; no 3x cap)', () => {
   it('stretches to durationFactor times the length while keeping F0 where pitchFactor puts it', () => {
     const vowel = syntheticVowel({ sampleRate: FS, durationS: 0.5, f0: 150 });
-    const { marks } = analyseSource(vowel, FS);
+    const { marks } = analyzeSource(vowel, FS);
     for (const [durationFactor, pitchFactor] of [[4, 1], [2.5, 2], [0.5, 0.75]]) {
       const out = psola(vowel, FS, marks, { pitchFactor, durationFactor });
       expect(out.length).toBe(Math.round(vowel.length * durationFactor));
