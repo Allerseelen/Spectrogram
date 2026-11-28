@@ -54,6 +54,18 @@ describe('createStackRedraw', () => {
     for (const t of tracks) expect(t.settings?.timeSpanS).toBe(30);
   });
 
+  it('shows the F0 contour on every Track (off by default) without re-analysing', async () => {
+    expect(DEFAULT_STACK_SETTINGS.showF0Contour).toBe(false);
+    let analyses = 0;
+    const redraw = createStackRedraw(async (rec, a) => { analyses++; return analyzeNow(rec, a); });
+    const tracks = [new FakeTrack(recording(0.2)), new FakeTrack(null)];
+
+    await redraw(change({ showF0Contour: true }), tracks);
+
+    expect(analyses).toBe(0);
+    for (const t of tracks) expect(t.settings?.showF0Contour).toBe(true);
+  });
+
   it('re-analyses every Track from its stored audio when the FFT Window Length changes', async () => {
     const redraw = createStackRedraw(analyzeNow);
     const tracks = [new FakeTrack(recording(0.2)), new FakeTrack(recording(0.5)), new FakeTrack(null)];

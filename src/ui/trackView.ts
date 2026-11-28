@@ -1,11 +1,13 @@
 import type { Spectrogram } from '../dsp/spectrogram';
+import type { PitchTrack } from '../modulation/pitch';
+import { f0ContourPaths } from '../render/f0Contour';
 import { colorAt } from '../render/colormap';
 import { frequencyAxisTitle, frequencyTicks, type FrequencyAxis } from '../render/frequencyAxis';
 import { DYNAMIC_RANGE_DB, renderSpectrogramImage } from '../render/spectrogramImage';
 import { TIME_AXIS_TITLE, timeTicks } from '../render/timeAxis';
 import type { StackSettings } from '../stack/stackSettings';
 import type { TimeView } from '../playback/pointerGesture';
-import { plotRect } from './plotLayout';
+import { plotRect, type PlotRect } from './plotLayout';
 
 const FONT_PX = 15;
 
@@ -21,6 +23,7 @@ export class TrackView {
   readonly plotArea: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private spectrogram: Spectrogram | null = null;
+  private pitch: PitchTrack | null = null;
   private settings: StackSettings;
   private pending = false;
 
@@ -48,6 +51,13 @@ export class TrackView {
 
   setSpectrogram(spec: Spectrogram | null): void {
     this.spectrogram = spec;
+    this.requestDraw();
+  }
+
+  /** The F0 contour to draw over the Spectrogram (SPEC §10); null draws none. */
+  setPitch(pitch: PitchTrack | null): void {
+    if (pitch === this.pitch) return;
+    this.pitch = pitch;
     this.requestDraw();
   }
 
@@ -121,6 +131,7 @@ export class TrackView {
       off.getContext('2d')!.putImageData(bitmap, 0, 0);
       ctx.drawImage(off, plot.x, plot.y, plot.w, plot.h);
     }
+    if (this.pitch) this.drawContour(ctx, plot, this.pitch);
 
     ctx.strokeStyle = fg;
     ctx.fillStyle = fg;
@@ -159,5 +170,34 @@ export class TrackView {
       ctx.fillText(tick.label, x, plot.y + plot.h + 8);
     }
     ctx.fillText(TIME_AXIS_TITLE, plot.x + plot.w / 2, plot.y + plot.h + 8 + FONT_PX + 6);
+  }
+
+  /** The F0 contour: cyan with a dark edge so it reads on Inferno and Grayscale, under the playhead and hover lines. */
+  private drawContour(ctx: CanvasRenderingContext2D, plot: PlotRect, pitch: PitchTrack): void {
+    const view = this.timeView();
+    const paths = f0ContourPaths(pitch, {
+      width: plot.w, height: plot.h, startS: view.startS, endS: view.endS, frequencyAxis: this.settings.frequencyAxis,
+    });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    ctx.beginPath();
+    for (const path of paths) {
+      const [first] = path;
+      ctx.moveTo(plot.x + first.x, plot.y + first.y);
+      // A lone voiced frame gets a short tick so it still shows.
+      if (path.length === 1) ctx.lineTo(plot.x + first.x + 1, plot.y + first.y);
+      for (const p of path.slice(1)) ctx.lineTo(plot.x + p.x, plot.y + p.y);
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#3df2ff';
+    ctx.stroke();
+    ctx.restore();
   }
 }
