@@ -26,6 +26,7 @@ body { margin: 0; }
   align-items: center;
   gap: 16px;
   margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 
 button {
@@ -90,6 +91,15 @@ button:disabled { opacity: 0.5; cursor: default; }
   touch-action: none;
 }
 
+/* Measurement readout and crosshair (SPEC §7): drawn over the overlay, never takes the pointer. */
+.track-hover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .stack-settings { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .setting select, .custom-window { font: inherit; padding: 4px 6px; }
 .custom-window { width: 5em; }
@@ -114,3 +124,25 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 .zoom-scrollbar[hidden] { display: none; }
 .zoom-scrollbar-content { height: 1px; }
+
+/* Recording polish (SPEC §2) */
+.level-meter { display: inline-flex; align-items: center; gap: 8px; }
+.level-meter[hidden] { display: none; }
+.level-meter-track {
+  width: 160px;
+  height: 16px;
+  border: 2px solid var(--fg);
+  border-radius: 4px;
+  background: #e8e8e8;
+  overflow: hidden;
+}
+.level-meter-bar { height: 100%; width: 0; background: #2e9e4f; }
+.level-meter.clipping .level-meter-bar { background: var(--danger); }
+.level-meter-clip {
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--muted);
+  border: 2px solid currentColor;
+}
+.level-meter-clip.active { color: #fff; background: var(--danger); border-color: var(--danger); }

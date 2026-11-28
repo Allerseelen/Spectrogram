@@ -1,6 +1,6 @@
 import type { Spectrogram } from '../dsp/spectrogram';
 import { colorAt } from '../render/colormap';
-import { frequencyAxisTitle, frequencyTicks } from '../render/frequencyAxis';
+import { frequencyAxisTitle, frequencyTicks, type FrequencyAxis } from '../render/frequencyAxis';
 import { DYNAMIC_RANGE_DB, renderSpectrogramImage } from '../render/spectrogramImage';
 import { TIME_AXIS_TITLE, timeTicks } from '../render/timeAxis';
 import type { StackSettings } from '../stack/stackSettings';
@@ -41,6 +41,11 @@ export class TrackView {
     new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
   }
 
+  /** The Spectrogram currently shown, if any. */
+  get currentSpectrogram(): Spectrogram | null {
+    return this.spectrogram;
+  }
+
   setSpectrogram(spec: Spectrogram | null): void {
     this.spectrogram = spec;
     this.requestDraw();
@@ -51,9 +56,19 @@ export class TrackView {
     this.requestDraw();
   }
 
+  /** The Spectrogram with its axes as drawn on screen (for Export Stack PNG). */
+  get image(): HTMLCanvasElement {
+    return this.canvas;
+  }
+
   /** The time shown across the Spectrogram: the Time Span, or less when zoomed. */
   timeView(): TimeView {
     return this.view?.() ?? { startS: 0, endS: this.settings.timeSpanS };
+  }
+
+  /** The frequency axis the Spectrogram is drawn on. */
+  frequencyAxis(): FrequencyAxis {
+    return this.settings.frequencyAxis;
   }
 
   /** Redraw on the next animation frame (coalesces bursts of new frames). */

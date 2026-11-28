@@ -7,7 +7,9 @@ import type { AudioOutput } from '../playback/audioOutput';
 import { TrackPlayback } from '../playback/trackPlayback';
 import type { Region } from '../playback/region';
 import { TimeZoom } from '../stack/timeZoom';
+import { exportTrackWav, type TrackImage } from './stackExport';
 import { TrackNameField } from './trackNameField';
+import { TrackHoverView } from './trackHoverView';
 import { TrackPlaybackView } from './trackPlaybackView';
 import { TrackView } from './trackView';
 
@@ -16,6 +18,8 @@ interface TrackEntry {
   readonly name: TrackNameField;
   readonly playback: TrackPlayback;
   readonly playbackView: TrackPlaybackView;
+  readonly exportButton: HTMLButtonElement;
+  readonly hover: TrackHoverView;
   /** The Recording `playback` holds, to spot when the Track's Recording changes. */
   recording: Recording | null;
 }
@@ -45,9 +49,10 @@ export class StackView {
     this.element.className = 'stack';
     this.zoom = new TimeZoom(settings().timeSpanS);
     this.zoom.subscribe(() => {
-      for (const { view, playbackView } of this.entries.values()) {
+      for (const { view, playbackView, hover } of this.entries.values()) {
         view.requestDraw();
         playbackView.refresh();
+        hover.refresh();
       }
     });
     for (const [index, track] of stack.tracks.entries()) this.add(track.id, track.name, index);
@@ -86,16 +91,24 @@ export class StackView {
     this.entries.get(id)?.name.edit();
   }
 
+  /** Every Track's name and Spectrogram with axes, top to bottom (Export Stack PNG). */
+  trackImages(): TrackImage[] {
+    return this.stack.tracks.flatMap((track) => {
+      const entry = this.entries.get(track.id);
+      return entry ? [{ name: track.name, canvas: entry.view.image }] : [];
+    });
+  }
+
   /** Every Track, top to bottom, as the settings redraw needs it (see stack/redraw.ts). */
   redrawableTracks(): RedrawableTrack[] {
     const stack = this.stack;
     return stack.tracks.flatMap((track) => {
       const entry = this.entries.get(track.id);
       if (!entry) return [];
-      const { view, playbackView } = entry;
+      const { view, playbackView, hover } = entry;
       return [{
         get recording() { return stack.track(track.id)?.recording ?? null; },
-        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); },
+        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); hover.refresh(); },
         setSpectrogram: (spec: Spectrogram | null) => view.setSpectrogram(spec),
       }];
     });
@@ -114,6 +127,7 @@ export class StackView {
         if (entry.recording !== e.track.recording) {
           entry.recording = e.track.recording;
           entry.playback.setRecording(e.track.recording);
+          entry.exportButton.disabled = e.track.recording === null;
         }
         break;
       }
@@ -151,13 +165,35 @@ export class StackView {
       for (const other of this.entries.values()) if (other.playback !== playback) other.playback.pause();
     });
     const playbackView = new TrackPlaybackView(playback, view);
-    this.entries.set(id, { view, name: field, playback, playbackView, recording });
+    const exportButton = this.createExportButton(id, recording === null);
+    playbackView.controls.append(exportButton);
+    // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
+    const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
+    this.entries.set(id, { view, name: field, playback, playbackView, exportButton, hover, recording });
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
     this.refreshStates();
   }
 
   private notifyRegionChange(): void {
     for (const listener of this.regionListeners) listener();
+  }
+
+  private setCrosshair(timeS: number | null): void {
+    for (const { hover } of this.entries.values()) hover.setCrosshair(timeS);
+  }
+
+  /** Export Track (SPEC §8): saves the Track's Recording as WAV. */
+  private createExportButton(id: TrackId, disabled: boolean): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'export-track';
+    button.textContent = 'Export WAV';
+    button.disabled = disabled;
+    button.addEventListener('click', () => {
+      const track = this.stack.track(id);
+      if (track?.recording) exportTrackWav(track.name, track.recording);
+    });
+    return button;
   }
 
   private refreshStates(): void {
