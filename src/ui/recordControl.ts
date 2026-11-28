@@ -42,7 +42,7 @@ export class RecordControl {
       if (selected) this.reRecord(selected.id);
     });
     options.stack.subscribe((e) => {
-      if (e.type === 'recording-changed' || e.type === 'selection-changed') this.render();
+      if (e.type === 'recording-changed' || e.type === 'selected-track-changed') this.render();
     });
     this.render();
   }

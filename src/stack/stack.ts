@@ -20,7 +20,7 @@ export type StackEvent =
   | { readonly type: 'track-removed'; readonly trackId: TrackId }
   /** The Track now sits at `index` in the new order (0 = top). */
   | { readonly type: 'track-moved'; readonly trackId: TrackId; readonly index: number }
-  | { readonly type: 'selection-changed'; readonly selectedId: TrackId | null }
+  | { readonly type: 'selected-track-changed'; readonly selectedId: TrackId | null }
   | { readonly type: 'recording-changed'; readonly recordingId: TrackId | null };
 
 export type StackListener = (event: StackEvent) => void;
@@ -254,7 +254,7 @@ export class Stack {
   private setSelected(id: TrackId | null): void {
     if (this.selectedId === id) return;
     this.selectedId = id;
-    this.emit({ type: 'selection-changed', selectedId: id });
+    this.emit({ type: 'selected-track-changed', selectedId: id });
   }
 
   private setRecording(id: TrackId | null): void {

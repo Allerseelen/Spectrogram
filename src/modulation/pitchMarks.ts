@@ -1,4 +1,4 @@
-import type { PitchTrack } from './pitch';
+import type { F0Contour } from './pitch';
 
 /**
  * Glottal pulse positions ("pitch marks", Praat's PointProcess): sample
@@ -12,14 +12,14 @@ export type PitchMarks = Int32Array;
 export const MAX_PERIOD_S = 0.02;
 
 /**
- * Place pitch marks from the signal and its pitch track (after Praat's
+ * Place pitch marks from the signal and its F0 contour (after Praat's
  * `Sound_Pitch_to_PointProcess_cc`). Each voiced stretch of the track is
  * seeded at its middle on the strongest peak within one period; marks then
  * propagate outwards one predicted period at a time, each placed where the
  * waveform best cross-correlates with the previous period and snapped to
  * the extremum of the seed's polarity.
  */
-export function pitchMarks(samples: Float32Array, sampleRate: number, pitch: PitchTrack): PitchMarks {
+export function pitchMarks(samples: Float32Array, sampleRate: number, pitch: F0Contour): PitchMarks {
   const marks: number[] = [];
   for (const [startS, endS] of voicedStretches(pitch)) {
     const start = Math.max(0, Math.round(startS * sampleRate));
@@ -83,7 +83,7 @@ function nextMark(x: Float32Array, mark: number, period: number, direction: numb
 }
 
 /** [start, end] in seconds of each run of voiced frames, each frame covering ±timeStep/2. */
-function voicedStretches(pitch: PitchTrack): [number, number][] {
+function voicedStretches(pitch: F0Contour): [number, number][] {
   const out: [number, number][] = [];
   const half = pitch.timeStep / 2;
   let first = -1;
@@ -99,7 +99,7 @@ function voicedStretches(pitch: PitchTrack): [number, number][] {
 }
 
 /** F0 at `t`, linearly interpolated in period between voiced frames, held at the ends. */
-function f0At(pitch: PitchTrack, t: number): number {
+function f0At(pitch: F0Contour, t: number): number {
   const { times, f0, timeStep } = pitch;
   const pos = (t - times[0]) / timeStep;
   const i = Math.max(0, Math.min(times.length - 1, Math.floor(pos)));

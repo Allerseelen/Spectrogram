@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { PitchTrack } from '../modulation/pitch';
+import type { F0Contour } from '../modulation/pitch';
 import { f0ContourPaths } from './f0Contour';
 import type { FrequencyAxis } from './frequencyAxis';
 import { frequencyTicks } from './frequencyAxis';
 
-/** A pitch track with frames every 10 ms starting at 5 ms; 0 = unvoiced. */
-function pitch(f0: number[]): PitchTrack {
+/** An F0 contour with frames every 10 ms starting at 5 ms; 0 = unvoiced. */
+function pitch(f0: number[]): F0Contour {
   return {
     timeStep: 0.01,
     times: Float64Array.from(f0, (_, i) => 0.005 + i * 0.01),

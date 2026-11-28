@@ -1,6 +1,6 @@
 import { prepareHiDpiCanvas } from './hiDpiCanvas';
 import type { Spectrogram } from '../dsp/spectrogram';
-import type { PitchTrack } from '../modulation/pitch';
+import type { F0Contour } from '../modulation/pitch';
 import { f0ContourPaths } from '../render/f0Contour';
 import { colorAt } from '../render/colormap';
 import { frequencyAxisTitle, frequencyTicks, type FrequencyAxis } from '../render/frequencyAxis';
@@ -24,7 +24,7 @@ export class TrackView {
   readonly plotArea: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private spectrogram: Spectrogram | null = null;
-  private pitch: PitchTrack | null = null;
+  private pitch: F0Contour | null = null;
   private settings: StackSettings;
   private pending = false;
 
@@ -56,7 +56,7 @@ export class TrackView {
   }
 
   /** The F0 contour to draw over the Spectrogram (SPEC §10); null draws none. */
-  setPitch(pitch: PitchTrack | null): void {
+  setPitch(pitch: F0Contour | null): void {
     if (pitch === this.pitch) return;
     this.pitch = pitch;
     this.requestDraw();
@@ -167,7 +167,7 @@ export class TrackView {
   }
 
   /** The F0 contour: cyan with a dark edge so it reads on Inferno and Grayscale, under the playhead and hover lines. */
-  private drawContour(ctx: CanvasRenderingContext2D, plot: PlotRect, pitch: PitchTrack): void {
+  private drawContour(ctx: CanvasRenderingContext2D, plot: PlotRect, pitch: F0Contour): void {
     const view = this.timeView();
     const paths = f0ContourPaths(pitch, plot, view, this.settings.frequencyAxis);
     ctx.save();

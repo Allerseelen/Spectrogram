@@ -10,7 +10,7 @@ import { deleteTrackPrompt } from '../stack/trackManagement';
 import { derivedTrackCount } from '../stack/derivedTrack';
 import type { Region } from '../playback/region';
 import { TimeZoom } from '../stack/timeZoom';
-import { TrackContour, type PitchOf } from '../stack/trackContour';
+import { TrackContour, type MeasureF0 } from '../stack/trackContour';
 import { exportTrackWav, type TrackImage } from './stackExport';
 import { TrackNameField } from './trackNameField';
 import { TrackHoverView } from './trackHoverView';
@@ -51,14 +51,14 @@ export class StackView {
 
   /**
    * `settings` reads the current Stack settings (for Tracks added later);
-   * `output` plays every Track's audio; `pitchOf` measures a Recording's F0
+   * `output` plays every Track's audio; `measureF0` measures a Recording's F0
    * for the contour overlay; `confirm` asks before a Track is deleted.
    */
   constructor(
     private readonly stack: Stack,
     private readonly settings: () => StackSettings,
     private readonly output: AudioOutput,
-    private readonly pitchOf: PitchOf,
+    private readonly measureF0: MeasureF0,
     private readonly confirm: (question: string) => boolean,
   ) {
     this.element = document.createElement('div');
@@ -178,7 +178,7 @@ export class StackView {
         this.zoom.setLocked(e.recordingId !== null);
         this.refreshStates();
         break;
-      case 'selection-changed':
+      case 'selected-track-changed':
         this.refreshStates();
         this.notifyRegionChange();
         break;
@@ -209,7 +209,7 @@ export class StackView {
     playbackView.controls.append(exportButton);
     // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
     const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
-    const contour = new TrackContour(this.pitchOf, () => view.setPitch(contour.pitch));
+    const contour = new TrackContour(this.measureF0, () => view.setPitch(contour.pitch));
     const entry: TrackEntry = { id, view, name: field, playback, playbackView, deleteButton, exportButton, hover, contour, recording };
     this.entries.set(id, entry);
     this.updateContour(entry);

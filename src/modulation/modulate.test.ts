@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { analyseSource, modulate } from './modulate';
-import { trackPitch, type PitchTrack } from './pitch';
+import { measureF0, type F0Contour } from './pitch';
 import { concat, lpcPeaks, median, noise, rms, syntheticVowel } from './testSignals';
 
 const FS = 48000;
 
-function medianF0(pitch: PitchTrack, fromS: number, toS: number): number {
+function medianF0(pitch: F0Contour, fromS: number, toS: number): number {
   const values: number[] = [];
   for (let i = 0; i < pitch.times.length; i++) {
     if (pitch.times[i] >= fromS && pitch.times[i] <= toS && pitch.f0[i] > 0) values.push(pitch.f0[i]);
@@ -21,14 +21,14 @@ describe('modulate: F0 Shift', () => {
   it('a 200 Hz synthetic vowel shifted +1200 cents measures 400 Hz', () => {
     const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 200 });
     const shifted = modulate(vowel, FS, { f0ShiftCents: 1200 });
-    expectWithin(medianF0(trackPitch(shifted, FS), 0.2, 0.8), 400, 0.01);
+    expectWithin(medianF0(measureF0(shifted, FS), 0.2, 0.8), 400, 0.01);
   });
 
   it('shifts down an octave and by a fifth', () => {
     const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 200 });
     const analysis = analyseSource(vowel, FS);
-    expectWithin(medianF0(trackPitch(modulate(vowel, FS, { f0ShiftCents: -1200 }, analysis), FS), 0.2, 0.8), 100, 0.01);
-    expectWithin(medianF0(trackPitch(modulate(vowel, FS, { f0ShiftCents: 700 }, analysis), FS), 0.2, 0.8), 299.66, 0.01);
+    expectWithin(medianF0(measureF0(modulate(vowel, FS, { f0ShiftCents: -1200 }, analysis), FS), 0.2, 0.8), 100, 0.01);
+    expectWithin(medianF0(measureF0(modulate(vowel, FS, { f0ShiftCents: 700 }, analysis), FS), 0.2, 0.8), 299.66, 0.01);
   });
 
   it("measures a Derived Track's own contour when told its F0 Shift, even two octaves away", () => {
@@ -73,7 +73,7 @@ describe('modulate: F0 Shift', () => {
     const same = modulate(vowel, FS, { f0ShiftCents: 0 });
     expect(vowel).toEqual(copy);
     expectWithin(rms(same), rms(vowel), 0.1);
-    expectWithin(medianF0(trackPitch(same, FS), 0.1, 0.5), 200, 0.01);
+    expectWithin(medianF0(measureF0(same, FS), 0.1, 0.5), 200, 0.01);
   });
 
   it('time-maps unvoiced noise and silence without adding a buzz or level', () => {
@@ -81,7 +81,7 @@ describe('modulate: F0 Shift', () => {
     const out = modulate(signal, FS, { f0ShiftCents: 1200 });
     expect(rms(out, 0, FS / 4 - 600)).toBe(0);
     expectWithin(rms(out, FS / 4 + 1000, (3 * FS) / 4), rms(signal, FS / 4 + 1000, (3 * FS) / 4), 0.2);
-    expect(trackPitch(out, FS).f0.every((f) => f === 0)).toBe(true);
+    expect(measureF0(out, FS).f0.every((f) => f === 0)).toBe(true);
   });
 });
 
@@ -106,7 +106,7 @@ describe('modulate: Formant Dispersion Scale', () => {
     const analysis = analyseSource(vowel, FS);
     for (const k of [0.5, 0.8, 1.25, 2]) {
       const scaled = modulate(vowel, FS, { f0ShiftCents: 0, formantScale: k }, analysis);
-      expectWithin(medianF0(trackPitch(scaled, FS), 0.2, 0.8), 150, 0.01);
+      expectWithin(medianF0(measureF0(scaled, FS), 0.2, 0.8), 150, 0.01);
     }
   });
 
@@ -136,7 +136,7 @@ describe('modulate: Formant Dispersion Scale', () => {
   it('combines with F0 Shift: F0 follows the shift and the formants follow k', () => {
     const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 100, formants: FORMANTS });
     const both = modulate(vowel, FS, { f0ShiftCents: 700, formantScale: 1.2 });
-    expectWithin(medianF0(trackPitch(both, FS), 0.2, 0.8), 149.83, 0.01);
+    expectWithin(medianF0(measureF0(both, FS), 0.2, 0.8), 149.83, 0.01);
     const peaks = lpcPeaks(excerpt(both), FS, 50, 4000);
     for (const { frequency } of FORMANTS) expectWithin(nearest(peaks, frequency * 1.2), frequency * 1.2, 0.05);
   });

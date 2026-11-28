@@ -95,10 +95,10 @@ export class ModulationPanel {
     stack.subscribe((e) => {
       // A Preview belongs to the Selected Track's current Recording.
       const recording = this.stack.selectedTrack?.recording ?? null;
-      if (e.type === 'selection-changed' || e.type === 'recording-changed' || recording !== this.recording) {
+      if (e.type === 'selected-track-changed' || e.type === 'recording-changed' || recording !== this.recording) {
         this.preview.stop();
       }
-      if (e.type === 'selection-changed') this.setSliders(slidersOnSelect(this.stack.selectedTrack, this.params));
+      if (e.type === 'selected-track-changed') this.setSliders(slidersOnSelect(this.stack.selectedTrack, this.params));
       this.recording = recording;
       this.refresh();
     });

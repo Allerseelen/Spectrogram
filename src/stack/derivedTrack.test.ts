@@ -29,7 +29,7 @@ describe('Stack: Apply inserts a Derived Track', () => {
     expect(stack.selectedTrack?.id).toBe(derived.id);
     expect(events).toEqual([
       { type: 'track-added', track: derived, index: 2 },
-      { type: 'selection-changed', selectedId: derived.id },
+      { type: 'selected-track-changed', selectedId: derived.id },
     ]);
   });
 

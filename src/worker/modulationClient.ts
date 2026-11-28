@@ -9,7 +9,7 @@ export interface ModulationPort {
 }
 
 /**
- * Main-thread handle on the modulation worker: pitch tracking and PSOLA run
+ * Main-thread handle on the modulation worker: F0 tracking and PSOLA run
  * off the main thread. Each Recording is analysed once (cached), then every
  * modulation of it reuses that analysis.
  */
@@ -29,7 +29,7 @@ export class ModulationClient {
   }
 
   /**
-   * The Recording's pitch track and pitch marks (also for the F0 contour
+   * The Recording's F0 contour and pitch marks (also for the F0 contour
    * overlay). `f0ShiftCents` is a Derived Track's F0 Shift: F0 is searched
    * around it. A Recording belongs to one Track, so its first analysis is
    * cached for it whatever shift later calls pass.

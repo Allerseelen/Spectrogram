@@ -5,7 +5,7 @@ import type { ModulationParams, SourceAnalysis } from '../modulation/modulate';
  * is one job answered by one response with the same `jobId`. Sample
  * buffers are transferred, so the main thread sends a copy of the stored
  * audio. The main thread keeps each Recording's analysis and sends it with
- * every `modulate`, so pitch tracking runs once per Recording.
+ * every `modulate`, so F0 tracking runs once per Recording.
  */
 export type ModulationRequest =
   /** `f0ShiftCents`: a Derived Track's F0 Shift, to search F0 around it (default 0). */

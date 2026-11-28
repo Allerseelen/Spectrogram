@@ -1,4 +1,4 @@
-import type { PitchTrack } from '../modulation/pitch';
+import type { F0Contour } from '../modulation/pitch';
 import { frequencyToUnit, type FrequencyAxis } from './frequencyAxis';
 import { timeToX, type PlotRect, type TimeView } from './plotGeometry';
 
@@ -15,7 +15,7 @@ export interface ContourPoint {
  * Frames outside the view are skipped except the one just past each edge,
  * so a line runs to the plot border; the caller clips to the plot.
  */
-export function f0ContourPaths(pitch: PitchTrack, plot: PlotRect, view: TimeView, frequencyAxis: FrequencyAxis): ContourPoint[][] {
+export function f0ContourPaths(pitch: F0Contour, plot: PlotRect, view: TimeView, frequencyAxis: FrequencyAxis): ContourPoint[][] {
   const first = view.startS - pitch.timeStep;
   const last = view.endS + pitch.timeStep;
   const paths: ContourPoint[][] = [];
