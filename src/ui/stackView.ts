@@ -7,6 +7,7 @@ import type { AudioOutput } from '../playback/audioOutput';
 import { StackPlayback } from '../playback/stackPlayback';
 import { TrackPlayback } from '../playback/trackPlayback';
 import { deleteTrackPrompt } from '../stack/trackManagement';
+import { derivedTrackCount } from '../stack/derivedTrack';
 import type { Region } from '../playback/region';
 import { TimeZoom } from '../stack/timeZoom';
 import { exportTrackWav, type TrackImage } from './stackExport';
@@ -212,7 +213,9 @@ export class StackView {
     button.addEventListener('click', (e) => {
       e.stopPropagation(); // deleting a Track does not select it
       const track = this.stack.track(id);
-      if (track && window.confirm(deleteTrackPrompt(track))) this.stack.remove(id);
+      if (!track) return;
+      const prompt = deleteTrackPrompt({ name: track.name, derivedCount: derivedTrackCount(this.stack.tracks, track) });
+      if (window.confirm(prompt)) this.stack.remove(id);
     });
     return button;
   }

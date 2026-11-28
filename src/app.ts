@@ -19,6 +19,9 @@ import { WebAudioOutput } from './playback/webAudioOutput';
 import { ModulationPreview } from './playback/modulationPreview';
 import { ModulationPanel } from './ui/modulationPanel';
 import { ModulationClient } from './worker/modulationClient';
+import { createApplyModulation } from './ui/applyModulation';
+import type { Recording } from './audio/recorder';
+import type { ModulationParams } from './modulation/modulate';
 
 /** Wires the page together: Stack header, the Stack of Tracks, shortcuts. */
 export function createApp(root: HTMLElement): void {
@@ -27,11 +30,19 @@ export function createApp(root: HTMLElement): void {
   const stack = new Stack();
   const output = new WebAudioOutput();
   const stackView = new StackView(stack, () => store.settings, output);
+  // Analyse a stored Recording in the worker (imports, Derived Tracks and settings redraws).
+  const analyze: AnalyzeRecording = (recording, analysis) => {
+    const job = client.start(recording.sampleRate, analysis);
+    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
+    return job.finish();
+  };
   const modulation = new ModulationClient();
+  const modulate = (recording: Recording, params: ModulationParams) => modulation.modulate(recording, params);
   const modulationPanel = new ModulationPanel(
     stack,
-    new ModulationPreview(output, (recording, params) => modulation.modulate(recording, params)),
+    new ModulationPreview(output, modulate),
     () => stackView.stopPlayback(),
+    createApplyModulation({ stack, stackView, analyze, settings: () => store.settings, modulate }),
   );
 
   root.innerHTML = '';
@@ -48,12 +59,6 @@ export function createApp(root: HTMLElement): void {
     recorded: (recording) => holdNewTrack(store, recording),
     status: (message) => { status.textContent = message; },
   });
-  // Analyse a stored Recording in the worker (imports and settings redraws).
-  const analyze: AnalyzeRecording = (recording, analysis) => {
-    const job = client.start(recording.sampleRate, analysis);
-    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
-    return job.finish();
-  };
   const importControl = new ImportControl({
     stack, stackView, analyze, settings: () => store.settings, status: (message) => { status.textContent = message; },
   });

@@ -1,4 +1,5 @@
 import type { Recording } from '../audio/recorder';
+import { derivedTrackName, type Derivation } from './derivedTrack';
 
 export type TrackId = number;
 
@@ -8,6 +9,8 @@ export interface Track {
   readonly name: string;
   /** Null while the Track is being recorded (or before any audio). */
   readonly recording: Recording | null;
+  /** Set on a Derived Track: its original Recording and slider values. */
+  readonly derivation?: Derivation;
 }
 
 /** What changed in the Stack. Listeners run synchronously, in this order per action. */
@@ -103,6 +106,24 @@ export class Stack {
   }
 
   /**
+   * Apply (SPEC §9): insert a Derived Track holding the modulated
+   * `recording` directly below the source Track, auto-named from
+   * `derivation`, and make it the Selected Track. The source is not changed.
+   * If the source was deleted meanwhile, the Derived Track goes at the bottom.
+   */
+  addDerivedTrack(sourceId: TrackId, recording: Recording, derivation: Derivation): Track {
+    const track: Track = {
+      id: this.nextId++,
+      name: derivedTrackName(derivation.originalName, derivation.params),
+      recording,
+      derivation,
+    };
+    const source = this.list.findIndex((t) => t.id === sourceId);
+    this.insert(track, source < 0 ? this.list.length : source + 1);
+    return track;
+  }
+
+  /**
    * Record again into an existing Track (SPEC §2): its Recording is cleared
    * while recording, and it becomes the Selected Track. Ask the user before
    * calling this on a Track that holds a Recording.
@@ -189,8 +210,12 @@ export class Stack {
   }
 
   private append(track: Track): void {
-    this.list = [...this.list, track];
-    this.emit({ type: 'track-added', track, index: this.list.length - 1 });
+    this.insert(track, this.list.length);
+  }
+
+  private insert(track: Track, index: number): void {
+    this.list = [...this.list.slice(0, index), track, ...this.list.slice(index)];
+    this.emit({ type: 'track-added', track, index });
     this.setSelected(track.id);
   }
 

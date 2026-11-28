@@ -7,6 +7,18 @@ describe('deleteTrackPrompt', () => {
       'Are you sure you want to delete the Track "vowel /a/"?',
     );
   });
+
+  it('says the Track’s Derived Tracks will be kept (SPEC §1, phase 2)', () => {
+    expect(deleteTrackPrompt({ name: 'vowel a', derivedCount: 3 })).toBe(
+      'Are you sure you want to delete the Track "vowel a"? Its 3 Derived Tracks will be kept.',
+    );
+    expect(deleteTrackPrompt({ name: 'vowel a', derivedCount: 1 })).toBe(
+      'Are you sure you want to delete the Track "vowel a"? Its 1 Derived Track will be kept.',
+    );
+    expect(deleteTrackPrompt({ name: 'vowel a', derivedCount: 0 })).toBe(
+      'Are you sure you want to delete the Track "vowel a"?',
+    );
+  });
 });
 
 describe('stackSizeWarning', () => {
