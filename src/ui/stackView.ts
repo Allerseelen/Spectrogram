@@ -172,10 +172,9 @@ export class StackView {
         break;
       }
       case 'recording-changed':
-        if (e.recordingId !== null) {
-          this.stopPlayback(); // keep playback out of the microphone
-          this.zoom.reset(); // a new Recording draws from t = 0 across the whole Time Span
-        }
+        if (e.recordingId !== null) this.stopPlayback(); // keep playback out of the microphone
+        // A new Recording draws from t = 0 across the whole Time Span, which stays put while recording.
+        this.zoom.setLocked(e.recordingId !== null);
         this.refreshStates();
         break;
       case 'selection-changed':
