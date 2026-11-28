@@ -409,6 +409,50 @@ describe('Stack: re-recording a Track', () => {
   });
 });
 
+describe('Stack: loading a saved Stack', () => {
+  it('replaces every Track with the loaded ones, in order, and restores the Selected Track', () => {
+    const stack = new Stack();
+    const old = [stack.addTrack('old 1', fakeRecording(1)), stack.addTrack('old 2', fakeRecording(1))];
+    const events: StackEvent[] = [];
+    stack.subscribe((e) => events.push(e));
+    const original = fakeRecording(2);
+    const derived = fakeRecording(2);
+    const derivation = { original, originalName: 'vowel a', params: { f0ShiftCents: 400 } };
+
+    stack.restore([
+      { name: 'vowel a', recording: original },
+      { name: 'vowel a (F0 +400¢, ×1.00)', recording: derived, derivation },
+    ], 0);
+
+    expect(stack.tracks.map((t) => t.name)).toEqual(['vowel a', 'vowel a (F0 +400¢, ×1.00)']);
+    expect(stack.tracks[0].recording).toBe(original);
+    expect(stack.tracks[1].recording).toBe(derived);
+    expect(stack.tracks[1].derivation).toBe(derivation);
+    expect(stack.tracks[0].derivation).toBeUndefined();
+    expect(stack.tracks.some((t) => old.some((o) => o.id === t.id))).toBe(false);
+    expect(stack.selectedTrack?.id).toBe(stack.tracks[0].id);
+
+    const removed = events.flatMap((e) => (e.type === 'track-removed' ? [e.trackId] : []));
+    const added = events.flatMap((e) => (e.type === 'track-added' ? [[e.track.id, e.index]] : []));
+    expect(removed).toEqual(old.map((t) => t.id));
+    expect(added).toEqual(stack.tracks.map((t, i) => [t.id, i]));
+    expect(events.at(-1)).toEqual({ type: 'selection-changed', selectedId: stack.tracks[0].id });
+  });
+
+  it('leaves no Selected Track when none was saved', () => {
+    const stack = new Stack();
+    stack.restore([{ name: 'a', recording: fakeRecording(1) }], null);
+    expect(stack.selectedTrack).toBeNull();
+  });
+
+  it('refuses while a Track is recording', () => {
+    const stack = new Stack();
+    stack.startRecordingNewTrack();
+    expect(() => stack.restore([{ name: 'a', recording: fakeRecording(1) }], null)).toThrow();
+    expect(stack.tracks).toHaveLength(1);
+  });
+});
+
 function fakeRecording(seconds: number, sampleRate = 1000) {
   return { sampleRate, samples: new Float32Array(seconds * sampleRate) };
 }
