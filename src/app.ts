@@ -12,6 +12,7 @@ import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
 import { createPlayStackControl } from './ui/playStackControl';
 import { createSettingsControls } from './ui/settingsControls';
+import type { StackContext } from './ui/stackContext';
 import { createStackSizeWarning } from './ui/stackSizeWarning';
 import { StackView } from './ui/stackView';
 import { createTimeSpanControls } from './ui/timeSpanControls';
@@ -46,37 +47,31 @@ export function createApp(root: HTMLElement): void {
     job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
     return job.finish();
   };
+  const status = document.createElement('span');
+  status.className = 'status';
+  status.setAttribute('role', 'status');
+  const context: StackContext = {
+    stack,
+    stackView,
+    analyze,
+    settings: () => store.settings,
+    status: (message) => { status.textContent = message; },
+  };
   const modulate = (recording: Recording, params: ModulationParams) => modulation.modulate(recording, params);
   const modulationPanel = new ModulationPanel(
     stack,
     new ModulationPreview(output, modulate),
     () => stackView.stopPlayback(),
-    createApplyModulation({ stack, stackView, analyze, settings: () => store.settings, modulate }),
+    createApplyModulation({ ...context, modulate }),
   );
 
   root.innerHTML = '';
   const header = document.createElement('header');
   header.className = 'stack-header';
-  const status = document.createElement('span');
-  status.className = 'status';
-  status.setAttribute('role', 'status');
-  const recordControl = new RecordControl({
-    stack,
-    stackView,
-    client,
-    settings: () => store.settings,
-    recorded: (recording) => holdNewTrack(store, recording),
-    status: (message) => { status.textContent = message; },
-  });
-  const importControl = new ImportControl({
-    stack,
-    stackView,
-    analyze,
-    settings: () => store.settings,
-    imported: (recording) => holdNewTrack(store, recording), // a new Track widens a fitted Time Span (SPEC §3)
-    status: (message) => { status.textContent = message; },
-  });
-  const exportStack = createExportStackButton(stack, stackView, (message) => { status.textContent = message; });
+  // A new Track widens a fitted Time Span (SPEC §3).
+  const recordControl = new RecordControl({ ...context, client, recorded: (recording) => holdNewTrack(store, recording) });
+  const importControl = new ImportControl({ ...context, imported: (recording) => holdNewTrack(store, recording) });
+  const exportStack = createExportStackButton(stack, stackView, context.status);
   header.append(
     ...recordControl.elements,
     createPlayStackControl(stack, stackView.stackPlayback),
@@ -87,7 +82,7 @@ export function createApp(root: HTMLElement): void {
     createTimeSpanControls(store, stack),
     createZoomControls(stackView),
     exportStack,
-    ...createStackFileControls({ stack, store, stackView, analyze, status: (message) => { status.textContent = message; } }),
+    ...createStackFileControls({ ...context, store }),
     status,
   );
   root.append(header, createStackSizeWarning(stack), modulationPanel.element, stackView.element, createZoomScrollbar(stackView.zoom));
@@ -107,7 +102,7 @@ export function createApp(root: HTMLElement): void {
   const redraw = createStackRedraw(analyze);
   store.subscribe((change) => {
     redraw(change, stackView.redrawableTracks()).catch((err) => {
-      status.textContent = `Redraw failed: ${(err as Error).message}`;
+      context.status(`Redraw failed: ${(err as Error).message}`);
     });
   });
 

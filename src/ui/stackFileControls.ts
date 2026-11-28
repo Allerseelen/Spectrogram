@@ -1,25 +1,17 @@
-import type { AnalyzeRecording } from '../stack/redraw';
 import { sameValue, type StackSettingsStore } from '../stack/settingsStore';
-import type { Stack } from '../stack/stack';
 import {
   STACK_FILE_EXTENSION, StackFileError, encodeStackFile, parseStackFile, stackSnapshot,
 } from '../stack/stackFile';
 import { download, downloadFileName } from './download';
-import type { StackView } from './stackView';
+import { analyzeAndShow, type StackContext } from './stackContext';
 
 /**
  * "Save Stack" and "Load Stack" in the Stack header (SPEC §11). Both are
  * disabled while a Track records. A file that cannot be loaded shows a
  * plain message in the status line and leaves the current Stack untouched.
  */
-export function createStackFileControls(options: {
-  stack: Stack;
-  store: StackSettingsStore;
-  stackView: StackView;
-  analyze: AnalyzeRecording;
-  status: (message: string) => void;
-}): HTMLElement[] {
-  const { stack, store, stackView, analyze, status } = options;
+export function createStackFileControls(context: StackContext & { store: StackSettingsStore }): HTMLElement[] {
+  const { stack, store, stackView, status } = context;
 
   const save = document.createElement('button');
   save.type = 'button';
@@ -82,15 +74,11 @@ export function createStackFileControls(options: {
     status(`Loaded "${file.name}": ${count} Track${count === 1 ? '' : 's'}`);
     if (redrawAnalyses) return;
 
-    const analysis = store.settings.analysis;
     await Promise.all(stack.tracks.map(async (track) => {
       const recording = track.recording;
       if (!recording) return;
       try {
-        const spectrogram = await analyze(recording, analysis);
-        if (sameValue(store.settings.analysis, analysis) && stack.track(track.id)?.recording === recording) {
-          stackView.trackView(track.id)?.setSpectrogram(spectrogram);
-        }
+        await analyzeAndShow(context, track.id, recording);
       } catch (err) {
         status(`Could not analyse "${track.name}": ${(err as Error).message}`);
       }
