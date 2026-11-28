@@ -1,4 +1,4 @@
-import type { Recording } from '../audio/recorder';
+import { durationS, type Recording } from '../audio/recording';
 import type { StackSettingsStore } from './settingsStore';
 
 /** The preset Time Spans in seconds (SPEC §3). The default is in stackSettings.ts. */
@@ -29,7 +29,7 @@ export function timeSpanChoices(current: number): TimeSpanChoice[] {
 export function fitTimeSpanToSignal(tracks: Iterable<{ readonly recording: Recording | null }>): number | null {
   let longest = 0;
   for (const { recording } of tracks) {
-    if (recording) longest = Math.max(longest, recording.samples.length / recording.sampleRate);
+    if (recording) longest = Math.max(longest, durationS(recording));
   }
   return longest > 0 ? longest : null;
 }
@@ -49,10 +49,20 @@ export function fitToSignal(store: StackSettingsStore, tracks: Iterable<{ readon
 }
 
 /**
+ * Recording is about to start: if the Time Span is narrower than the
+ * recording limit (only possible after Fit to signal), widen it to the
+ * limit so the live Spectrogram stays on the axis. Call before locking.
+ */
+export function holdRecording(store: StackSettingsStore): void {
+  const { timeSpanS, recordingLimitS } = store.settings;
+  if (timeSpanS < recordingLimitS) store.update({ timeSpanS: recordingLimitS });
+}
+
+/**
  * A new Track just finished recording: if it runs past the Time Span (only
  * possible after Fit to signal), widen the Time Span to fit it.
  */
 export function holdNewTrack(store: StackSettingsStore, recording: Recording): void {
-  const seconds = recording.samples.length / recording.sampleRate;
+  const seconds = durationS(recording);
   if (seconds > store.settings.timeSpanS) store.update({ timeSpanS: seconds });
 }

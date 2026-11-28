@@ -1,10 +1,7 @@
 import { decodeWithBrowser } from '../audio/browserDecoder';
 import { ImportError, importAudioFile } from '../audio/importAudio';
-import type { AnalyzeRecording } from '../stack/redraw';
-import { sameValue } from '../stack/settingsStore';
-import type { Stack } from '../stack/stack';
-import type { StackSettings } from '../stack/stackSettings';
-import type { StackView } from './stackView';
+import { durationS, type Recording } from '../audio/recording';
+import { analyzeAndShow, type StackContext } from './stackContext';
 
 /**
  * The "Import file" button (SPEC §8): pick a WAV or MP3 and it becomes a new
@@ -16,12 +13,9 @@ export class ImportControl {
   private readonly input: HTMLInputElement;
 
   constructor(
-    private readonly options: {
-      stack: Stack;
-      stackView: StackView;
-      analyze: AnalyzeRecording;
-      settings: () => StackSettings;
-      status: (message: string) => void;
+    private readonly options: StackContext & {
+      /** Called with each imported Recording once its Track is in the Stack. */
+      imported: (recording: Recording) => void;
     },
   ) {
     this.input = document.createElement('input');
@@ -48,7 +42,7 @@ export class ImportControl {
   }
 
   private async importFile(file: File): Promise<void> {
-    const { stack, stackView, analyze, settings, status } = this.options;
+    const { stack, imported: onImported, status } = this.options;
     status(`Importing "${file.name}"…`);
     let imported;
     try {
@@ -59,20 +53,16 @@ export class ImportControl {
     }
     const { recording } = imported;
     const track = stack.addTrack(imported.name, recording);
-    const seconds = (recording.samples.length / recording.sampleRate).toFixed(2);
+    onImported(recording);
+    const seconds = durationS(recording).toFixed(2);
     status(imported.truncatedFromS === null
       ? `Imported "${file.name}": ${seconds} s at ${recording.sampleRate} Hz`
       : `Imported the first ${seconds} s of "${file.name}" (${imported.truncatedFromS.toFixed(1)} s long)`);
 
-    const analysis = settings().analysis;
     try {
-      const spectrogram = await analyze(recording, analysis);
-      // If the analysis settings changed meanwhile, the Stack redraw has re-analysed this Track.
-      if (sameValue(settings().analysis, analysis) && stack.track(track.id)?.recording === recording) {
-        stackView.trackView(track.id)?.setSpectrogram(spectrogram);
-      }
+      await analyzeAndShow(this.options, track.id, recording);
     } catch (err) {
-      status(`Could not analyse "${file.name}": ${(err as Error).message}`);
+      status(`Could not analyze "${file.name}": ${(err as Error).message}`);
     }
   }
 }

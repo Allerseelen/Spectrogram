@@ -30,7 +30,7 @@ function change(patch: Partial<StackSettings>, previous: StackSettings = DEFAULT
 const analyzeNow = async (rec: Recording, a: AnalysisSettings) => computeSpectrogram(rec.samples, rec.sampleRate, a);
 
 describe('createStackRedraw', () => {
-  it('redraws every Track with a new colormap without re-analysing', async () => {
+  it('redraws every Track with a new colormap without re-analyzing', async () => {
     let analyses = 0;
     const redraw = createStackRedraw(async (rec, a) => { analyses++; return analyzeNow(rec, a); });
     const tracks = [new FakeTrack(recording(0.2)), new FakeTrack(recording(0.3)), new FakeTrack(null)];
@@ -42,7 +42,7 @@ describe('createStackRedraw', () => {
     for (const t of tracks) expect(t.settings).toBe(c.settings);
   });
 
-  it('redraws every Track on a new Time Span without re-analysing', async () => {
+  it('redraws every Track on a new Time Span without re-analyzing', async () => {
     let analyses = 0;
     const redraw = createStackRedraw(async (rec, a) => { analyses++; return analyzeNow(rec, a); });
     const tracks = [new FakeTrack(recording(0.2)), new FakeTrack(recording(0.3)), new FakeTrack(null)];
@@ -54,7 +54,7 @@ describe('createStackRedraw', () => {
     for (const t of tracks) expect(t.settings?.timeSpanS).toBe(30);
   });
 
-  it('shows the F0 contour on every Track (off by default) without re-analysing', async () => {
+  it('shows the F0 contour on every Track (off by default) without re-analyzing', async () => {
     expect(DEFAULT_STACK_SETTINGS.showF0Contour).toBe(false);
     let analyses = 0;
     const redraw = createStackRedraw(async (rec, a) => { analyses++; return analyzeNow(rec, a); });
@@ -66,7 +66,7 @@ describe('createStackRedraw', () => {
     for (const t of tracks) expect(t.settings?.showF0Contour).toBe(true);
   });
 
-  it('re-analyses every Track from its stored audio when the FFT Window Length changes', async () => {
+  it('re-analyzes every Track from its stored audio when the FFT Window Length changes', async () => {
     const redraw = createStackRedraw(analyzeNow);
     const tracks = [new FakeTrack(recording(0.2)), new FakeTrack(recording(0.5)), new FakeTrack(null)];
 

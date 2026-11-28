@@ -9,8 +9,8 @@ export interface ModulationPort {
 }
 
 /**
- * Main-thread handle on the modulation worker: pitch tracking and PSOLA run
- * off the main thread. Each Recording is analysed once (cached), then every
+ * Main-thread handle on the modulation worker: F0 tracking and PSOLA run
+ * off the main thread. Each Recording is analyzed once (cached), then every
  * modulation of it reuses that analysis.
  */
 export class ModulationClient {
@@ -28,13 +28,18 @@ export class ModulationClient {
     };
   }
 
-  /** The Recording's pitch track and pitch marks (also for the F0 contour overlay). */
-  analyse(recording: Recording): Promise<SourceAnalysis> {
+  /**
+   * The Recording's F0 contour and pitch marks (also for the F0 contour
+   * overlay). `f0ShiftCents` is a Derived Track's F0 Shift: F0 is searched
+   * around it. A Recording belongs to one Track, so its first analysis is
+   * cached for it whatever shift later calls pass.
+   */
+  analyze(recording: Recording, f0ShiftCents = 0): Promise<SourceAnalysis> {
     let analysis = this.analyses.get(recording);
     if (!analysis) {
       analysis = this.request(
-        (jobId) => ({ type: 'analyse', jobId, sampleRate: recording.sampleRate, samples: recording.samples.slice() }),
-        'analysed',
+        (jobId) => ({ type: 'analyze', jobId, sampleRate: recording.sampleRate, samples: recording.samples.slice(), f0ShiftCents }),
+        'analyzed',
       ).then((r) => r.analysis);
       analysis.catch(() => this.analyses.delete(recording));
       this.analyses.set(recording, analysis);
@@ -44,7 +49,7 @@ export class ModulationClient {
 
   /** The Recording with `params` applied: a new Recording; the source is never changed. */
   async modulate(recording: Recording, params: ModulationParams): Promise<Recording> {
-    const analysis = await this.analyse(recording);
+    const analysis = await this.analyze(recording);
     const r = await this.request(
       (jobId) => ({
         type: 'modulate', jobId, sampleRate: recording.sampleRate, samples: recording.samples.slice(), params, analysis,

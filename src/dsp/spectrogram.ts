@@ -52,7 +52,7 @@ export class Spectrogram {
   }
 }
 
-/** Analyse a whole signal at once. */
+/** Analyze a whole signal at once. */
 export function computeSpectrogram(samples: Float32Array, sampleRate: number, settings: AnalysisSettings): Spectrogram {
   const analyzer = new SpectrogramAnalyzer(sampleRate, settings);
   const spec = new Spectrogram(frameGeometry(sampleRate, settings));

@@ -4,7 +4,7 @@ import { FFT, nextPowerOfTwo } from '../dsp/fft';
  * A measured F0 contour: one value per frame, 0 where the frame is unvoiced.
  * Frame i is centred at `times[i]` seconds; frames are `timeStep` apart.
  */
-export interface PitchTrack {
+export interface F0Contour {
   readonly timeStep: number;
   readonly times: Float64Array;
   readonly f0: Float64Array;
@@ -38,6 +38,23 @@ export const DEFAULT_PITCH_OPTIONS: PitchOptions = {
   voicedUnvoicedCost: 0.14,
 };
 
+/** Limits for a shifted search range: the window (3 / floor) and lag resolution stay workable. */
+const MIN_FLOOR_HZ = 20;
+const MAX_CEILING_HZ = 2400;
+
+/**
+ * The F0 search range for audio whose F0 was shifted by `f0ShiftCents`
+ * from a voice in the default range (a Derived Track, SPEC §9): the
+ * default floor and ceiling times 2^(cents/1200), clamped to 20-2400 Hz.
+ */
+export function f0SearchRange(f0ShiftCents: number): Pick<PitchOptions, 'floor' | 'ceiling'> {
+  const ratio = 2 ** (f0ShiftCents / 1200);
+  return {
+    floor: Math.max(MIN_FLOOR_HZ, DEFAULT_PITCH_OPTIONS.floor * ratio),
+    ceiling: Math.min(MAX_CEILING_HZ, DEFAULT_PITCH_OPTIONS.ceiling * ratio),
+  };
+}
+
 /** The analysis rate: pitch is tracked on a low-passed, decimated copy. */
 const MIN_ANALYSIS_RATE = 10000;
 
@@ -55,7 +72,7 @@ interface Candidate {
  * then picks the path with the fewest octave jumps and voicing flips.
  * Peaks are refined by parabolic interpolation (Praat uses sinc).
  */
-export function trackPitch(samples: Float32Array, sampleRate: number, options: Partial<PitchOptions> = {}): PitchTrack {
+export function measureF0(samples: Float32Array, sampleRate: number, options: Partial<PitchOptions> = {}): F0Contour {
   const o = { ...DEFAULT_PITCH_OPTIONS, ...options };
   const timeStep = o.timeStep > 0 ? o.timeStep : 0.75 / o.floor;
 

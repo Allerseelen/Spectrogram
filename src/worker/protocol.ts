@@ -3,7 +3,7 @@ import type { AnalysisSettings } from '../dsp/analysisSettings';
 /**
  * Messages between the main thread and the analysis worker.
  *
- * One job analyses one Recording: `start`, any number of `samples`, then
+ * One job analyzes one Recording: `start`, any number of `samples`, then
  * `finish`. The same sequence serves live recording (samples as captured)
  * and re-analysis of stored audio (all samples in one message).
  * Float32Array payloads are transferred, not copied.

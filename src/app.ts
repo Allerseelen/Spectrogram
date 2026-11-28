@@ -1,17 +1,18 @@
 import { Stack } from './stack/stack';
 import { createStackRedraw, type AnalyzeRecording } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
-import { holdNewTrack } from './stack/timeSpan';
+import { holdNewTrack, holdRecording } from './stack/timeSpan';
 import { warnBeforeClose } from './ui/closeWarning';
 import { ImportControl } from './ui/importControl';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { createExportStackButton } from './ui/exportStackButton';
 import { createStackFileControls } from './ui/stackFileControls';
 import { createF0ContourToggle } from './ui/f0ContourToggle';
-import { keyPressOf, shortcutAction } from './ui/keyboard';
+import { attachShortcuts } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
 import { createPlayStackControl } from './ui/playStackControl';
 import { createSettingsControls } from './ui/settingsControls';
+import type { StackContext } from './ui/stackContext';
 import { createStackSizeWarning } from './ui/stackSizeWarning';
 import { StackView } from './ui/stackView';
 import { createTimeSpanControls } from './ui/timeSpanControls';
@@ -31,43 +32,49 @@ export function createApp(root: HTMLElement): void {
   const client = new AnalysisClient();
   const stack = new Stack();
   const output = new WebAudioOutput();
+  // Open the audio device while the page is idle, not on the first Play or Preview.
+  if ('requestIdleCallback' in window) window.requestIdleCallback(() => output.prepare());
+  else setTimeout(() => output.prepare(), 0);
   const modulation = new ModulationClient();
-  // The F0 contour uses PSOLA's own pitch tracker and its per-Recording cache (SPEC §10).
+  const confirm = (question: string) => window.confirm(question);
+  // The F0 contour uses PSOLA's own F0 tracker and its per-Recording cache (SPEC §10).
   const stackView = new StackView(
-    stack, () => store.settings, output, (recording) => modulation.analyse(recording).then((a) => a.pitch),
+    stack, () => store.settings, output,
+    (recording, f0ShiftCents) => modulation.analyze(recording, f0ShiftCents).then((a) => a.pitch),
+    confirm,
   );
-  // Analyse a stored Recording in the worker (imports, Derived Tracks and settings redraws).
+  // Analyze a stored Recording in the worker (imports, Derived Tracks and settings redraws).
   const analyze: AnalyzeRecording = (recording, analysis) => {
     const job = client.start(recording.sampleRate, analysis);
     job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
     return job.finish();
+  };
+  const status = document.createElement('span');
+  status.className = 'status';
+  status.setAttribute('role', 'status');
+  const context: StackContext = {
+    stack,
+    stackView,
+    analyze,
+    settings: () => store.settings,
+    status: (message) => { status.textContent = message; },
+    confirm,
   };
   const modulate = (recording: Recording, params: ModulationParams) => modulation.modulate(recording, params);
   const modulationPanel = new ModulationPanel(
     stack,
     new ModulationPreview(output, modulate),
     () => stackView.stopPlayback(),
-    createApplyModulation({ stack, stackView, analyze, settings: () => store.settings, modulate }),
+    createApplyModulation({ ...context, modulate }),
   );
 
   root.innerHTML = '';
   const header = document.createElement('header');
   header.className = 'stack-header';
-  const status = document.createElement('span');
-  status.className = 'status';
-  status.setAttribute('role', 'status');
-  const recordControl = new RecordControl({
-    stack,
-    stackView,
-    client,
-    settings: () => store.settings,
-    recorded: (recording) => holdNewTrack(store, recording),
-    status: (message) => { status.textContent = message; },
-  });
-  const importControl = new ImportControl({
-    stack, stackView, analyze, settings: () => store.settings, status: (message) => { status.textContent = message; },
-  });
-  const exportStack = createExportStackButton(stack, stackView, (message) => { status.textContent = message; });
+  // A new Track widens a fitted Time Span (SPEC §3).
+  const recordControl = new RecordControl({ ...context, client, recorded: (recording) => holdNewTrack(store, recording) });
+  const importControl = new ImportControl({ ...context, imported: (recording) => holdNewTrack(store, recording) });
+  const exportStack = createExportStackButton(stack, stackView, context.status);
   header.append(
     ...recordControl.elements,
     createPlayStackControl(stack, stackView.stackPlayback),
@@ -78,7 +85,7 @@ export function createApp(root: HTMLElement): void {
     createTimeSpanControls(store, stack),
     createZoomControls(stackView),
     exportStack,
-    ...createStackFileControls({ stack, store, stackView, analyze, status: (message) => { status.textContent = message; } }),
+    ...createStackFileControls({ ...context, store }),
     status,
   );
   root.append(header, createStackSizeWarning(stack), modulationPanel.element, stackView.element, createZoomScrollbar(stackView.zoom));
@@ -86,35 +93,31 @@ export function createApp(root: HTMLElement): void {
   store.subscribe(({ settings }) => stackView.zoom.setTimeSpan(settings.timeSpanS)); // zoom stays inside the Time Span
   warnBeforeClose(window, () => stack.tracks.length);
 
-  // Stack settings are locked while any Track records (SPEC §2).
+  // Stack settings are locked while any Track records (SPEC §2). A fitted
+  // Time Span first widens to the recording limit so live drawing stays on the axis.
   stack.subscribe((e) => {
-    if (e.type === 'recording-changed') store.setLocked(e.recordingId !== null);
+    if (e.type !== 'recording-changed') return;
+    if (e.recordingId !== null) holdRecording(store);
+    store.setLocked(e.recordingId !== null);
   });
 
-  // A settings change redraws every Track (re-analysing stored audio if needed).
+  // A settings change redraws every Track (re-analyzing stored audio if needed).
   const redraw = createStackRedraw(analyze);
   store.subscribe((change) => {
     redraw(change, stackView.redrawableTracks()).catch((err) => {
-      status.textContent = `Redraw failed: ${(err as Error).message}`;
+      context.status(`Redraw failed: ${(err as Error).message}`);
     });
   });
 
-  document.addEventListener('keydown', (event) => {
-    const action = shortcutAction(keyPressOf(event));
-    if (action === 'record-new-track' && !recordControl.isRecording) {
-      event.preventDefault();
-      recordControl.toggle();
-    } else if (action === 'stop') {
-      event.preventDefault();
-      if (recordControl.isRecording) recordControl.stop();
-      else { stackView.stopPlayback(); modulationPanel.stop(); }
-    } else if (action === 'play-pause-selected') {
-      event.preventDefault(); // no page scroll, no click on a focused button
+  attachShortcuts(document, {
+    isRecording: () => recordControl.isRecording,
+    recordNewTrack: () => recordControl.toggle(),
+    stopRecording: () => recordControl.stop(),
+    stopPlayback: () => { stackView.stopPlayback(); modulationPanel.stop(); },
+    playPauseSelected: () => {
       const selected = stack.selectedTrack;
-      if (selected && !recordControl.isRecording) stackView.playback(selected.id)?.toggle();
-    } else if (action === 'play-stack') {
-      event.preventDefault();
-      if (!recordControl.isRecording) stackView.stackPlayback.toggle();
-    }
+      if (selected) stackView.playback(selected.id)?.toggle();
+    },
+    playStack: () => stackView.stackPlayback.toggle(),
   });
 }

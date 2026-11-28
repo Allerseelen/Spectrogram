@@ -88,7 +88,7 @@ describe('Stack: adding a Track with a finished Recording (import)', () => {
     expect(stack.recordingTrack).toBeNull();
     expect(events).toEqual([
       { type: 'track-added', track, index: 1 },
-      { type: 'selection-changed', selectedId: track.id },
+      { type: 'selected-track-changed', selectedId: track.id },
     ]);
   });
 
@@ -269,7 +269,7 @@ describe('Stack: events', () => {
 
     expect(events).toEqual([
       { type: 'track-added', track, index: 0 },
-      { type: 'selection-changed', selectedId: track.id },
+      { type: 'selected-track-changed', selectedId: track.id },
       { type: 'recording-changed', recordingId: track.id },
       { type: 'track-changed', track: { ...track, recording } },
       { type: 'recording-changed', recordingId: null },
@@ -283,7 +283,7 @@ describe('Stack: events', () => {
     stack.abandonRecording();
 
     expect(events).toEqual([
-      { type: 'selection-changed', selectedId: null },
+      { type: 'selected-track-changed', selectedId: null },
       { type: 'recording-changed', recordingId: null },
       { type: 'track-removed', trackId: track.id },
     ]);
@@ -302,7 +302,7 @@ describe('Stack: events', () => {
     stack.rename(track.id, 'vowel a');
 
     expect(events).toEqual([
-      { type: 'selection-changed', selectedId: null },
+      { type: 'selected-track-changed', selectedId: null },
       { type: 'track-changed', track: { ...stack.track(track.id)!, name: 'vowel a' } },
     ]);
   });
@@ -316,7 +316,7 @@ describe('Stack: events', () => {
     stack.remove(a.id); // already gone
 
     expect(events).toEqual([
-      { type: 'selection-changed', selectedId: null },
+      { type: 'selected-track-changed', selectedId: null },
       { type: 'track-removed', trackId: a.id },
     ]);
   });
@@ -399,6 +399,32 @@ describe('Stack: re-recording a Track', () => {
     ]);
   });
 
+  it('turns a re-recorded Derived Track into an ordinary Track holding its new Recording', () => {
+    const stack = new Stack();
+    const source = stack.addTrack('vowel a', fakeRecording(1));
+    const derivation = { original: source.recording!, originalName: 'vowel a', params: { f0ShiftCents: 400 } };
+    const derived = stack.addDerivedTrack(source.id, fakeRecording(1), derivation);
+    stack.startReRecording(derived.id);
+    const replacement = fakeRecording(2);
+    stack.finishRecording(replacement);
+
+    const track = stack.track(derived.id)!;
+    expect(track.recording).toBe(replacement);
+    expect(track.derivation).toBeUndefined();
+    expect('derivation' in track).toBe(false);
+  });
+
+  it('keeps a Derived Track derived when its re-recording is abandoned', () => {
+    const stack = new Stack();
+    const source = stack.addTrack('vowel a', fakeRecording(1));
+    const derivation = { original: source.recording!, originalName: 'vowel a', params: { f0ShiftCents: 400 } };
+    const derived = stack.addDerivedTrack(source.id, fakeRecording(1), derivation);
+    stack.startReRecording(derived.id);
+    stack.abandonRecording();
+
+    expect(stack.track(derived.id)?.derivation).toBe(derivation);
+  });
+
   it('re-records only when no Track is recording, and only existing Tracks', () => {
     const stack = new Stack();
     const track = stack.startRecordingNewTrack();
@@ -436,7 +462,7 @@ describe('Stack: loading a saved Stack', () => {
     const added = events.flatMap((e) => (e.type === 'track-added' ? [[e.track.id, e.index]] : []));
     expect(removed).toEqual(old.map((t) => t.id));
     expect(added).toEqual(stack.tracks.map((t, i) => [t.id, i]));
-    expect(events.at(-1)).toEqual({ type: 'selection-changed', selectedId: stack.tracks[0].id });
+    expect(events.at(-1)).toEqual({ type: 'selected-track-changed', selectedId: stack.tracks[0].id });
   });
 
   it('leaves no Selected Track when none was saved', () => {

@@ -27,7 +27,7 @@ export interface Readout {
  *
  * The level is the nearest frame's, interpolated linearly between FFT bins,
  * in dB relative to a full-scale sine (as stored in the Spectrogram). It is
- * null where nothing was analysed: no Spectrogram, past the end of the
+ * null where nothing was analyzed: no Spectrogram, past the end of the
  * Recording, or above Nyquist.
  */
 export function readoutAt(spec: Spectrogram | null, plot: ReadoutPlot, x: number, y: number): Readout | null {

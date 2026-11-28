@@ -21,12 +21,6 @@ export function microphoneConstraints(): MediaStreamConstraints {
 /** A live microphone capture. Call `close` to release the device. */
 export interface MicrophoneCapture {
   readonly sampleRate: number;
-  /**
-   * True only if the browser confirms all three processing features are off.
-   * `false` constraints are ideals and may be ignored silently, and some
-   * browsers do not report every setting, which also counts as not confirmed.
-   */
-  readonly processingOff: boolean;
   close(): Promise<void>;
 }
 
@@ -65,11 +59,8 @@ export async function openMicrophone(onChunk: (samples: Float32Array) => void): 
     source.connect(node).connect(mute).connect(context.destination);
     if (context.state === 'suspended') await context.resume();
 
-    const settings = track?.getSettings() ?? {};
     return {
       sampleRate: context.sampleRate,
-      processingOff:
-        settings.echoCancellation === false && settings.noiseSuppression === false && settings.autoGainControl === false,
       async close() {
         node.port.onmessage = null;
         source.disconnect();

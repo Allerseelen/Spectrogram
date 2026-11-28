@@ -1,4 +1,4 @@
-import type { Recording } from '../audio/recorder';
+import { durationS, type Recording } from '../audio/recording';
 import type { AudioOutput, PlayingSound } from './audioOutput';
 import { clampRegion, type Region } from './region';
 
@@ -29,7 +29,7 @@ export class TrackPlayback {
 
   /** Length of the Track's Recording in seconds (0 with no Recording). */
   get durationS(): number {
-    return this.recording ? this.recording.samples.length / this.recording.sampleRate : 0;
+    return this.recording ? durationS(this.recording) : 0;
   }
 
   /** Replace the Recording. Stops playback, rewinds to 0 and drops the Region. */

@@ -1,4 +1,4 @@
-import { trackPitch, type PitchTrack } from './pitch';
+import { f0SearchRange, measureF0, type F0Contour } from './pitch';
 import { MAX_PERIOD_S, pitchMarks, type PitchMarks } from './pitchMarks';
 import { psola } from './psola';
 import { resample } from './resample';
@@ -19,12 +19,13 @@ export interface ModulationParams {
  * rate rather than moving samples).
  */
 export interface SourceAnalysis {
-  readonly pitch: PitchTrack;
+  readonly pitch: F0Contour;
   readonly marks: PitchMarks;
 }
 
-export function analyseSource(samples: Float32Array, sampleRate: number): SourceAnalysis {
-  const pitch = trackPitch(samples, sampleRate);
+/** `f0ShiftCents`: for a Derived Track's Recording, its F0 Shift, so F0 is searched around it. */
+export function analyzeSource(samples: Float32Array, sampleRate: number, f0ShiftCents = 0): SourceAnalysis {
+  const pitch = measureF0(samples, sampleRate, f0SearchRange(f0ShiftCents));
   return { pitch, marks: pitchMarks(samples, sampleRate, pitch) };
 }
 
@@ -48,7 +49,7 @@ export function modulate(
   samples: Float32Array,
   sampleRate: number,
   params: ModulationParams,
-  analysis: SourceAnalysis = analyseSource(samples, sampleRate),
+  analysis: SourceAnalysis = analyzeSource(samples, sampleRate),
 ): Float32Array {
   const k = params.formantScale ?? 1;
   if (!(k > 0)) throw new Error('Formant Dispersion Scale must be positive');

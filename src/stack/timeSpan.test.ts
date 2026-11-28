@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Recording } from '../audio/recorder';
 import { DEFAULT_STACK_SETTINGS } from './stackSettings';
 import { StackSettingsStore } from './settingsStore';
-import { chooseTimeSpanPreset, fitTimeSpanToSignal, fitToSignal, holdNewTrack, timeSpanChoices } from './timeSpan';
+import { chooseTimeSpanPreset, fitTimeSpanToSignal, fitToSignal, holdNewTrack, holdRecording, timeSpanChoices } from './timeSpan';
 
 function track(seconds: number, sampleRate = 48000): { recording: Recording } {
   return { recording: { sampleRate, samples: new Float32Array(Math.round(seconds * sampleRate)) } };
@@ -76,6 +76,27 @@ describe('A new Track after Fit to signal', () => {
 
     expect(store.settings.timeSpanS).toBe(12);
     expect(store.settings.recordingLimitS).toBe(30);
+  });
+
+  it('widens a fitted Time Span to the recording limit when recording starts, so live drawing stays on the axis', () => {
+    const store = new StackSettingsStore();
+    chooseTimeSpanPreset(store, 30);
+    fitToSignal(store, [track(4.5)]);
+
+    holdRecording(store);
+
+    expect(store.settings.timeSpanS).toBe(30);
+    expect(store.settings.recordingLimitS).toBe(30);
+  });
+
+  it('leaves a preset Time Span alone when recording starts', () => {
+    const store = new StackSettingsStore();
+    chooseTimeSpanPreset(store, 15);
+    const before = store.settings;
+
+    holdRecording(store);
+
+    expect(store.settings).toBe(before);
   });
 
   it('leaves the Time Span alone when it fits', () => {

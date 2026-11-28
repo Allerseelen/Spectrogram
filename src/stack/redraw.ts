@@ -11,13 +11,13 @@ export interface RedrawableTrack {
   setSpectrogram(spec: Spectrogram | null): void;
 }
 
-/** Analyse a stored Recording with the given settings (the app passes the analysis worker). */
+/** Analyze a stored Recording with the given settings (the app passes the analysis worker). */
 export type AnalyzeRecording = (recording: Recording, analysis: AnalysisSettings) => Promise<Spectrogram>;
 
 /**
  * Returns the function the Stack calls on every settings change. It passes
  * the new settings to every Track (display-only changes such as the colormap
- * just redraw), and when the analysis settings changed it re-analyses every
+ * just redraw), and when the analysis settings changed it re-analyzes every
  * Track from its stored Recording. A result is dropped if the analysis
  * settings changed again meanwhile, or the Track's Recording was replaced.
  * Rejects with an AggregateError if any analysis failed (after applying the rest).

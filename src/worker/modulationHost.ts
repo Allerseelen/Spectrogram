@@ -1,4 +1,4 @@
-import { analyseSource, modulate } from '../modulation/modulate';
+import { analyzeSource, modulate } from '../modulation/modulate';
 import type { ModulationRequest, ModulationResponse } from './modulationProtocol';
 
 /**
@@ -10,8 +10,8 @@ export function createModulationHost(post: (response: ModulationResponse) => voi
     handle(msg: ModulationRequest): void {
       try {
         switch (msg.type) {
-          case 'analyse':
-            post({ type: 'analysed', jobId: msg.jobId, analysis: analyseSource(msg.samples, msg.sampleRate) });
+          case 'analyze':
+            post({ type: 'analyzed', jobId: msg.jobId, analysis: analyzeSource(msg.samples, msg.sampleRate, msg.f0ShiftCents) });
             return;
           case 'modulate':
             post({

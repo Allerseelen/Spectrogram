@@ -1,4 +1,4 @@
-import type { Recording } from '../audio/recorder';
+import { durationS, type Recording } from '../audio/recording';
 import type { ModulationParams } from '../modulation/modulate';
 import type { AudioOutput, PlayingSound } from './audioOutput';
 
@@ -69,7 +69,7 @@ export class ModulationPreview {
 
   private play(result: Recording): void {
     const ticket = this.ticket;
-    this.sound = this.output.start(result, 0, result.samples.length / result.sampleRate, () => {
+    this.sound = this.output.start(result, 0, durationS(result), () => {
       if (ticket !== this.ticket) return;
       this.sound = null;
       this.setState('idle');

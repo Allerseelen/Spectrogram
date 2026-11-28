@@ -1,4 +1,4 @@
-import type { TimeView } from '../playback/pointerGesture';
+import type { TimeView } from '../render/plotGeometry';
 import type { Region } from '../playback/region';
 
 /** The narrowest view: 50 ms across (a few glottal pulses). */
@@ -27,11 +27,14 @@ export const ZOOM_STEP = 2;
 /**
  * The stretch of the Time Span that every Track shows (SPEC §4). Zoom is
  * time-only and Stack-wide, so there is one of these per Stack. It is view
- * state, not a Stack setting: it never re-analyses or locks.
+ * state, not a Stack setting: it never re-analyzes. While a Track records
+ * it is locked on the whole Time Span, so the live Spectrogram draws on a
+ * fixed time axis (SPEC §2).
  */
 export class TimeZoom {
   private spanS: number;
   private current: TimeView;
+  private locked = false;
   private readonly listeners = new Set<(view: TimeView) => void>();
 
   constructor(timeSpanS: number) {
@@ -54,11 +57,28 @@ export class TimeZoom {
   }
 
   get canZoomIn(): boolean {
-    return this.current.endS - this.current.startS > MIN_VIEW_S + 1e-9;
+    return !this.locked && this.current.endS - this.current.startS > MIN_VIEW_S + 1e-9;
+  }
+
+  /** True while a Track records: the view stays on the whole Time Span. */
+  get isLocked(): boolean {
+    return this.locked;
   }
 
   get canZoomOut(): boolean {
-    return this.isZoomed;
+    return !this.locked && this.isZoomed;
+  }
+
+  /**
+   * Lock (while recording) or unlock zooming. Locking zooms out to the Time
+   * Span; while locked, zooming and panning are ignored. Listeners hear
+   * every lock change, so controls can enable or disable themselves.
+   */
+  setLocked(locked: boolean): void {
+    if (locked === this.locked) return;
+    this.locked = locked;
+    if (locked) this.current = fullView(this.spanS);
+    this.notify();
   }
 
   /** + button: zoom in around the middle of the view. */
@@ -104,9 +124,14 @@ export class TimeZoom {
   }
 
   private set(view: TimeView): void {
+    if (this.locked) view = fullView(this.spanS);
     if (view.startS === this.current.startS && view.endS === this.current.endS) return;
     this.current = view;
-    for (const listener of this.listeners) listener(view);
+    this.notify();
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener(this.current);
   }
 }
 

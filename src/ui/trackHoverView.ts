@@ -1,8 +1,9 @@
+import { prepareHiDpiCanvas } from './hiDpiCanvas';
 import type { Spectrogram } from '../dsp/spectrogram';
-import { timeToX, type TimeView } from '../playback/pointerGesture';
+import { timeToX, type PlotRect, type TimeView } from '../render/plotGeometry';
 import type { FrequencyAxis } from '../render/frequencyAxis';
 import { formatReadout, readoutAt, type Readout } from '../render/readout';
-import { plotRect, type PlotRect } from './plotLayout';
+import { plotRect } from './plotLayout';
 
 /** What the hover view needs from the Track it sits on. */
 export interface HoverHost {
@@ -85,20 +86,9 @@ export class TrackHoverView {
   }
 
   private draw(): void {
-    const dpr = window.devicePixelRatio || 1;
-    const cssW = this.canvas.clientWidth;
-    const cssH = this.canvas.clientHeight;
-    if (cssW === 0 || cssH === 0) return;
-    const w = Math.round(cssW * dpr);
-    const h = Math.round(cssH * dpr);
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-    }
-    const ctx = this.canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
+    const drawing = prepareHiDpiCanvas(this.canvas);
+    if (!drawing) return;
+    const { ctx } = drawing;
 
     const plot = this.plot();
     ctx.save();
@@ -107,7 +97,7 @@ export class TrackHoverView {
     ctx.clip();
 
     if (this.crosshairS !== null) {
-      const x = Math.round(timeToX(this.crosshairS, this.host.timeView(), { x: plot.x, width: plot.w })) + 0.5;
+      const x = Math.round(timeToX(this.crosshairS, this.host.timeView(), plot)) + 0.5;
       line(ctx, x, plot.y, x, plot.y + plot.h);
     }
 

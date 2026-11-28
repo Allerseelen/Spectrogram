@@ -1,4 +1,4 @@
-import { xToTime } from '../playback/pointerGesture';
+import { xToTime } from '../render/plotGeometry';
 import type { Region } from '../playback/region';
 import { scrollPosition, viewAtScroll, wheelZoomFactor, type TimeZoom } from '../stack/timeZoom';
 import { PLOT_MARGIN, plotRect } from './plotLayout';
@@ -16,8 +16,8 @@ const TRACK_INSET_PX = 10;
 
 /**
  * Stack header controls for SPEC §4: + / −, Zoom to Region (the Selected
- * Track's Region) and Zoom out to Time Span. They stay usable while
- * recording; zoom is view state, not a locked setting.
+ * Track's Region) and Zoom out to Time Span. They are disabled while a
+ * Track records, when the zoom is locked on the whole Time Span.
  */
 export function createZoomControls(host: ZoomHost): HTMLElement {
   const { zoom } = host;
@@ -39,7 +39,7 @@ export function createZoomControls(host: ZoomHost): HTMLElement {
     zoomIn.disabled = !zoom.canZoomIn;
     zoomOut.disabled = !zoom.canZoomOut;
     reset.disabled = !zoom.isZoomed;
-    toRegion.disabled = host.selectedRegion() === null;
+    toRegion.disabled = zoom.isLocked || host.selectedRegion() === null;
   }
   zoom.subscribe(show);
   host.onRegionChange(show);
@@ -67,13 +67,13 @@ function button(text: string, label: string | null, onClick: () => void): HTMLBu
  */
 export function attachWheelZoom(stackElement: HTMLElement, zoom: TimeZoom): void {
   stackElement.addEventListener('wheel', (e) => {
-    if (!e.ctrlKey || e.deltaY === 0) return;
+    if (!e.ctrlKey || e.deltaY === 0 || zoom.isLocked) return;
     const plotArea = (e.target as Element | null)?.closest?.('.track-plot');
     if (!(plotArea instanceof HTMLElement)) return;
     e.preventDefault();
     const plot = plotRect(plotArea.clientWidth, plotArea.clientHeight);
     const x = e.clientX - plotArea.getBoundingClientRect().left;
-    const anchorS = xToTime(x, zoom.view, { x: plot.x, width: plot.w });
+    const anchorS = xToTime(x, zoom.view, plot);
     zoom.zoomAt(wheelZoomFactor(e.deltaY, e.deltaMode), anchorS);
   }, { passive: false });
 }

@@ -124,7 +124,7 @@ describe('frequency range', () => {
 
 describe('time axis', () => {
   it('labels a 10 s Time Span in whole seconds', () => {
-    const ticks = timeTicks(10);
+    const ticks = timeTicks({ startS: 0, endS: 10 });
     expect(ticks.map((t) => t.label)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
     expect(ticks[5].unit).toBeCloseTo(0.5, 10);
   });

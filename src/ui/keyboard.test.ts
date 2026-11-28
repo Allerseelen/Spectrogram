@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shortcutAction, type KeyPress } from './keyboard';
+import { isTextEntry, shortcutAction, type KeyPress } from './keyboard';
 
 function press(key: string, extra: Partial<KeyPress> = {}): KeyPress {
   return { key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextField: false, ...extra };
@@ -46,5 +46,28 @@ describe('shortcutAction', () => {
 
   it('ignores other keys', () => {
     expect(shortcutAction(press('x'))).toBeNull();
+  });
+});
+
+describe('isTextEntry', () => {
+  const el = (tagName: string, extra: { type?: string; isContentEditable?: boolean } = {}) =>
+    ({ tagName, type: extra.type ?? '', isContentEditable: extra.isContentEditable ?? false });
+
+  it('is true for fields that take typed text', () => {
+    expect(isTextEntry(el('INPUT', { type: 'text' }))).toBe(true);
+    expect(isTextEntry(el('INPUT', { type: 'search' }))).toBe(true);
+    expect(isTextEntry(el('INPUT', { type: 'number' }))).toBe(true);
+    expect(isTextEntry(el('TEXTAREA'))).toBe(true);
+    expect(isTextEntry(el('DIV', { isContentEditable: true }))).toBe(true);
+  });
+
+  it('is false for sliders, checkboxes, selects and buttons, so shortcuts still work there', () => {
+    expect(isTextEntry(el('INPUT', { type: 'range' }))).toBe(false);
+    expect(isTextEntry(el('INPUT', { type: 'checkbox' }))).toBe(false);
+    expect(isTextEntry(el('INPUT', { type: 'radio' }))).toBe(false);
+    expect(isTextEntry(el('INPUT', { type: 'file' }))).toBe(false);
+    expect(isTextEntry(el('SELECT'))).toBe(false);
+    expect(isTextEntry(el('BUTTON'))).toBe(false);
+    expect(isTextEntry(null)).toBe(false);
   });
 });

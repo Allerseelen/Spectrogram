@@ -160,3 +160,28 @@ describe('TimeZoom: the one view every Track shows', () => {
     expect(views).toEqual([{ startS: 2.5, endS: 7.5 }]);
   });
 });
+
+describe('zoom while recording', () => {
+  it('stays on the whole Time Span: zooming and panning do nothing and the controls show disabled', () => {
+    const zoom = new TimeZoom(10);
+    zoom.zoomIn();
+    zoom.setLocked(true);
+
+    expect(zoom.view).toEqual({ startS: 0, endS: 10 });
+    expect(zoom.canZoomIn).toBe(false);
+    expect(zoom.canZoomOut).toBe(false);
+    zoom.zoomIn();
+    zoom.zoomAt(4, 2);
+    zoom.zoomToRegion({ startS: 1, endS: 2 });
+    zoom.show({ startS: 1, endS: 3 });
+    expect(zoom.view).toEqual({ startS: 0, endS: 10 });
+
+    zoom.setTimeSpan(30); // a fitted Time Span widening when recording starts
+    expect(zoom.view).toEqual({ startS: 0, endS: 30 });
+
+    zoom.setLocked(false);
+    expect(zoom.canZoomIn).toBe(true);
+    zoom.zoomIn();
+    expect(zoom.view).toEqual({ startS: 7.5, endS: 22.5 });
+  });
+});
