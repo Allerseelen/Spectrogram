@@ -1,6 +1,6 @@
 import type { Spectrogram } from '../dsp/spectrogram';
 import { colorAt } from '../render/colormap';
-import { frequencyAxisTitle, frequencyTicks } from '../render/frequencyAxis';
+import { frequencyAxisTitle, frequencyTicks, type FrequencyAxis } from '../render/frequencyAxis';
 import { DYNAMIC_RANGE_DB, renderSpectrogramImage } from '../render/spectrogramImage';
 import { TIME_AXIS_TITLE, timeTicks } from '../render/timeAxis';
 import type { StackSettings } from '../stack/stackSettings';
@@ -20,7 +20,7 @@ export class TrackView {
   /** Positioned box holding the Spectrogram canvas; overlays (playhead, Region) go here. */
   readonly plotArea: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
-  private spectrogram: Spectrogram | null = null;
+  private spec: Spectrogram | null = null;
   private settings: StackSettings;
   private pending = false;
 
@@ -41,7 +41,7 @@ export class TrackView {
   }
 
   setSpectrogram(spec: Spectrogram | null): void {
-    this.spectrogram = spec;
+    this.spec = spec;
     this.requestDraw();
   }
 
@@ -53,6 +53,16 @@ export class TrackView {
   /** The time shown across the Spectrogram (zoom will narrow it). */
   timeView(): TimeView {
     return { startS: 0, endS: this.settings.timeSpanS };
+  }
+
+  /** The Spectrogram on show, if any (the hover readout reads levels from it). */
+  spectrogram(): Spectrogram | null {
+    return this.spec;
+  }
+
+  /** The frequency axis the Spectrogram is drawn on. */
+  frequencyAxis(): FrequencyAxis {
+    return this.settings.frequencyAxis;
   }
 
   /** Redraw on the next animation frame (coalesces bursts of new frames). */
@@ -88,8 +98,8 @@ export class TrackView {
     ctx.fillRect(plot.x, plot.y, plot.w, plot.h);
 
     const { timeSpanS, frequencyAxis, colormap } = this.settings;
-    if (this.spectrogram && this.spectrogram.frameCount > 0) {
-      const image = renderSpectrogramImage(this.spectrogram, {
+    if (this.spec && this.spec.frameCount > 0) {
+      const image = renderSpectrogramImage(this.spec, {
         width: Math.round(plot.w * dpr),
         height: Math.round(plot.h * dpr),
         timeSpanS,

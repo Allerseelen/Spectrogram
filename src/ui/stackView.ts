@@ -6,6 +6,7 @@ import type { Recording } from '../audio/recorder';
 import type { AudioOutput } from '../playback/audioOutput';
 import { TrackPlayback } from '../playback/trackPlayback';
 import { TrackNameField } from './trackNameField';
+import { TrackHoverView } from './trackHoverView';
 import { TrackPlaybackView } from './trackPlaybackView';
 import { TrackView } from './trackView';
 
@@ -14,6 +15,7 @@ interface TrackEntry {
   readonly name: TrackNameField;
   readonly playback: TrackPlayback;
   readonly playbackView: TrackPlaybackView;
+  readonly hover: TrackHoverView;
   /** The Recording `playback` holds, to spot when the Track's Recording changes. */
   recording: Recording | null;
 }
@@ -68,10 +70,10 @@ export class StackView {
     return stack.tracks.flatMap((track) => {
       const entry = this.entries.get(track.id);
       if (!entry) return [];
-      const { view, playbackView } = entry;
+      const { view, playbackView, hover } = entry;
       return [{
         get recording() { return stack.track(track.id)?.recording ?? null; },
-        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); },
+        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); hover.refresh(); },
         setSpectrogram: (spec: Spectrogram | null) => view.setSpectrogram(spec),
       }];
     });
@@ -122,9 +124,15 @@ export class StackView {
       for (const other of this.entries.values()) if (other.playback !== playback) other.playback.pause();
     });
     const playbackView = new TrackPlaybackView(playback, view);
-    this.entries.set(id, { view, name: field, playback, playbackView, recording });
+    // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
+    const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
+    this.entries.set(id, { view, name: field, playback, playbackView, hover, recording });
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
     this.refreshStates();
+  }
+
+  private setCrosshair(timeS: number | null): void {
+    for (const { hover } of this.entries.values()) hover.setCrosshair(timeS);
   }
 
   private refreshStates(): void {
