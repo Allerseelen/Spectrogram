@@ -31,6 +31,9 @@ export function createApp(root: HTMLElement): void {
   const client = new AnalysisClient();
   const stack = new Stack();
   const output = new WebAudioOutput();
+  // Open the audio device while the page is idle, not on the first Play or Preview.
+  if ('requestIdleCallback' in window) window.requestIdleCallback(() => output.prepare());
+  else setTimeout(() => output.prepare(), 0);
   const modulation = new ModulationClient();
   // The F0 contour uses PSOLA's own pitch tracker and its per-Recording cache (SPEC §10).
   const stackView = new StackView(

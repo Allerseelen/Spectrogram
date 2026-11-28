@@ -3,11 +3,23 @@ import type { AudioOutput, PlayingSound } from './audioOutput';
 
 /**
  * AudioOutput on the Web Audio API. One AudioContext for all playback,
- * created on first use (inside a user gesture) and shared by every Track.
+ * shared by every Track: created by `prepare` (or on first use) and resumed
+ * by `start`, which runs inside a user gesture.
  */
 export class WebAudioOutput implements AudioOutput {
   private context: AudioContext | null = null;
   private readonly buffers = new WeakMap<Recording, AudioBuffer>();
+
+  /**
+   * Create the shared AudioContext ahead of the first playback. Its
+   * constructor blocks the main thread while the audio device opens (about
+   * 0.3 s measured in Chrome on Windows), which froze the first Preview; the
+   * app calls this once the page is idle. Without a user gesture the context
+   * starts suspended, and `start` resumes it.
+   */
+  prepare(): void {
+    this.audioContext();
+  }
 
   now(): number {
     return this.context?.currentTime ?? 0;
