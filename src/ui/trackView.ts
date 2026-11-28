@@ -40,6 +40,11 @@ export class TrackView {
     new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
   }
 
+  /** The Spectrogram currently shown, if any. */
+  get currentSpectrogram(): Spectrogram | null {
+    return this.spectrogram;
+  }
+
   setSpectrogram(spec: Spectrogram | null): void {
     this.spectrogram = spec;
     this.requestDraw();

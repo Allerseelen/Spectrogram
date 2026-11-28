@@ -29,7 +29,7 @@ export function createApp(root: HTMLElement): void {
     settings: () => store.settings,
     status: (message) => { status.textContent = message; },
   });
-  header.append(recordControl.button, ...createSettingsControls(store), createFrequencyAxisControls(store), status);
+  header.append(...recordControl.elements, ...createSettingsControls(store), createFrequencyAxisControls(store), status);
   root.append(header, stackView.element);
 
   // Stack settings are locked while any Track records (SPEC §2).
