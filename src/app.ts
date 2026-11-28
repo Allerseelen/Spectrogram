@@ -8,7 +8,7 @@ import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { createExportStackButton } from './ui/exportStackButton';
 import { createStackFileControls } from './ui/stackFileControls';
 import { createF0ContourToggle } from './ui/f0ContourToggle';
-import { keyPressOf, shortcutAction } from './ui/keyboard';
+import { attachShortcuts } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
 import { createPlayStackControl } from './ui/playStackControl';
 import { createSettingsControls } from './ui/settingsControls';
@@ -106,32 +106,15 @@ export function createApp(root: HTMLElement): void {
     });
   });
 
-  document.addEventListener('keydown', (event) => {
-    const action = shortcutAction(keyPressOf(event));
-    if (action === 'record-new-track' && !recordControl.isRecording) {
-      event.preventDefault();
-      recordControl.toggle();
-    } else if (action === 'stop') {
-      event.preventDefault();
-      if (recordControl.isRecording) recordControl.stop();
-      else { stackView.stopPlayback(); modulationPanel.stop(); }
-    } else if (action === 'play-pause-selected') {
-      event.preventDefault(); // no page scroll, no click on a focused button
-      spaceTaken = true;
+  attachShortcuts(document, {
+    isRecording: () => recordControl.isRecording,
+    recordNewTrack: () => recordControl.toggle(),
+    stopRecording: () => recordControl.stop(),
+    stopPlayback: () => { stackView.stopPlayback(); modulationPanel.stop(); },
+    playPauseSelected: () => {
       const selected = stack.selectedTrack;
-      if (selected && !recordControl.isRecording) stackView.playback(selected.id)?.toggle();
-    } else if (action === 'play-stack') {
-      event.preventDefault();
-      spaceTaken = true;
-      if (!recordControl.isRecording) stackView.stackPlayback.toggle();
-    }
-  });
-  // A focused button or checkbox acts on Space at keyup: swallow that keyup
-  // too, so a Space shortcut does not also click the focused control.
-  let spaceTaken = false;
-  document.addEventListener('keyup', (event) => {
-    if (event.key !== ' ' || !spaceTaken) return;
-    spaceTaken = false;
-    event.preventDefault();
+      if (selected) stackView.playback(selected.id)?.toggle();
+    },
+    playStack: () => stackView.stackPlayback.toggle(),
   });
 }
