@@ -1,5 +1,5 @@
 /** App-wide keyboard shortcuts (SPEC §2, §6). */
-export type ShortcutAction = 'record-new-track' | 'stop';
+export type ShortcutAction = 'record-new-track' | 'stop' | 'play-pause-selected';
 
 /** The parts of a keydown event that decide the shortcut. */
 export interface KeyPress {
@@ -22,6 +22,9 @@ export function shortcutAction(press: KeyPress): ShortcutAction | null {
       return 'record-new-track';
     case 'Escape':
       return 'stop';
+    case ' ':
+      return press.shiftKey ? null : 'play-pause-selected'; // Shift+Space is Play Stack
+
     default:
       return null;
   }

@@ -30,6 +30,16 @@ describe('shortcutAction', () => {
     expect(shortcutAction(press('r', { repeat: true }))).toBeNull();
   });
 
+  it('maps Space to play/pause the Selected Track', () => {
+    expect(shortcutAction(press(' '))).toBe('play-pause-selected');
+  });
+
+  it('leaves Shift+Space (Play Stack) and held Space alone', () => {
+    expect(shortcutAction(press(' ', { shiftKey: true }))).toBeNull();
+    expect(shortcutAction(press(' ', { repeat: true }))).toBeNull();
+    expect(shortcutAction(press(' ', { inTextField: true }))).toBeNull();
+  });
+
   it('ignores other keys', () => {
     expect(shortcutAction(press('x'))).toBeNull();
   });

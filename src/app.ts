@@ -7,13 +7,14 @@ import { RecordControl } from './ui/recordControl';
 import { createSettingsControls } from './ui/settingsControls';
 import { StackView } from './ui/stackView';
 import { AnalysisClient } from './worker/analysisClient';
+import { WebAudioOutput } from './playback/webAudioOutput';
 
 /** Wires the page together: Stack header, the Stack of Tracks, shortcuts. */
 export function createApp(root: HTMLElement): void {
   const store = new StackSettingsStore();
   const client = new AnalysisClient();
   const stack = new Stack();
-  const stackView = new StackView(stack, () => store.settings);
+  const stackView = new StackView(stack, () => store.settings, new WebAudioOutput());
 
   root.innerHTML = '';
   const header = document.createElement('header');
@@ -53,9 +54,14 @@ export function createApp(root: HTMLElement): void {
     if (action === 'record-new-track' && !recordControl.isRecording) {
       event.preventDefault();
       recordControl.toggle();
-    } else if (action === 'stop' && recordControl.isRecording) {
+    } else if (action === 'stop') {
       event.preventDefault();
-      recordControl.stop();
+      if (recordControl.isRecording) recordControl.stop();
+      else stackView.stopPlayback();
+    } else if (action === 'play-pause-selected') {
+      event.preventDefault(); // no page scroll, no click on a focused button
+      const selected = stack.selectedTrack;
+      if (selected && !recordControl.isRecording) stackView.playback(selected.id)?.toggle();
     }
   });
 }

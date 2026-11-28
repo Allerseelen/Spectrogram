@@ -4,9 +4,9 @@ import { frequencyAxisTitle, frequencyTicks } from '../render/frequencyAxis';
 import { DYNAMIC_RANGE_DB, renderSpectrogramImage } from '../render/spectrogramImage';
 import { TIME_AXIS_TITLE, timeTicks } from '../render/timeAxis';
 import type { StackSettings } from '../stack/stackSettings';
+import type { TimeView } from '../playback/pointerGesture';
+import { plotRect } from './plotLayout';
 
-/** Space around the Spectrogram for axis labels, in CSS pixels. */
-const MARGIN = { left: 76, right: 16, top: 10, bottom: 48 };
 const FONT_PX = 15;
 
 /**
@@ -17,6 +17,8 @@ export class TrackView {
   readonly element: HTMLElement;
   /** Holds the Track name; the Stack view puts its inline name editor here. */
   readonly nameElement: HTMLElement;
+  /** Positioned box holding the Spectrogram canvas; overlays (playhead, Region) go here. */
+  readonly plotArea: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   private spectrogram: Spectrogram | null = null;
   private settings: StackSettings;
@@ -31,7 +33,10 @@ export class TrackView {
     this.nameElement.textContent = name;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'track-canvas';
-    this.element.append(this.nameElement, this.canvas);
+    this.plotArea = document.createElement('div');
+    this.plotArea.className = 'track-plot';
+    this.plotArea.append(this.canvas);
+    this.element.append(this.nameElement, this.plotArea);
     new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
   }
 
@@ -43,6 +48,11 @@ export class TrackView {
   setSettings(settings: StackSettings): void {
     this.settings = settings;
     this.requestDraw();
+  }
+
+  /** The time shown across the Spectrogram (zoom will narrow it). */
+  timeView(): TimeView {
+    return { startS: 0, endS: this.settings.timeSpanS };
   }
 
   /** Redraw on the next animation frame (coalesces bursts of new frames). */
@@ -65,12 +75,7 @@ export class TrackView {
     const ctx = this.canvas.getContext('2d');
     if (!ctx) return;
 
-    const plot = {
-      x: MARGIN.left,
-      y: MARGIN.top,
-      w: Math.max(1, cssW - MARGIN.left - MARGIN.right),
-      h: Math.max(1, cssH - MARGIN.top - MARGIN.bottom),
-    };
+    const plot = plotRect(cssW, cssH);
     const style = getComputedStyle(this.element);
     const fg = style.getPropertyValue('--fg').trim() || '#000';
     // Unrecorded time shows the colormap's quietest color (Inferno near-black, Grayscale white).
