@@ -73,3 +73,60 @@ describe('modulate: F0 Shift', () => {
     expect(trackPitch(out, FS).f0.every((f) => f === 0)).toBe(true);
   });
 });
+
+describe('modulate: Formant Dispersion Scale', () => {
+  const FORMANTS = [
+    { frequency: 500, bandwidth: 80 },
+    { frequency: 1500, bandwidth: 90 },
+    { frequency: 2500, bandwidth: 120 },
+  ];
+  const excerpt = (x: Float32Array) => x.subarray(0.3 * FS, 0.7 * FS);
+  const nearest = (peaks: number[], f: number) => peaks.reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a));
+
+  it.each([1.2, 0.8])('scale %f moves a synthetic vowel\'s spectral peaks by that factor', (k) => {
+    const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 100, formants: FORMANTS });
+    const scaled = modulate(vowel, FS, { f0ShiftCents: 0, formantScale: k });
+    const peaks = lpcPeaks(excerpt(scaled), FS, 50, 4000);
+    for (const { frequency } of FORMANTS) expectWithin(nearest(peaks, frequency * k), frequency * k, 0.05);
+  });
+
+  it('leaves F0 where it was, whatever k', () => {
+    const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 150 });
+    const analysis = analyseSource(vowel, FS);
+    for (const k of [0.5, 0.8, 1.25, 2]) {
+      const scaled = modulate(vowel, FS, { f0ShiftCents: 0, formantScale: k }, analysis);
+      expectWithin(medianF0(trackPitch(scaled, FS), 0.2, 0.8), 150, 0.01);
+    }
+  });
+
+  it('preserves the sample count and keeps sounding at the slider extremes and corners', () => {
+    const signal = concat(syntheticVowel({ sampleRate: 44100, durationS: 0.5, f0: 110 }), noise(4410, 0.05), new Float32Array(2205));
+    const analysis = analyseSource(signal, 44100);
+    for (const k of [0.25, 4]) {
+      for (const cents of [-2400, 0, 2400]) {
+        const out = modulate(signal, 44100, { f0ShiftCents: cents, formantScale: k }, analysis);
+        expect(out.length).toBe(signal.length);
+        expect(out.every(Number.isFinite)).toBe(true);
+        // Not silent. Quieter at (0.25, +2400¢): the 440 Hz harmonics miss formants scaled down to 175-650 Hz.
+        expect(rms(out, 0, 22050), `k ${k}, ${cents}¢`).toBeGreaterThan(0.02 * rms(signal, 0, 22050));
+        // The trailing silence stays (near) silent: no smear from the resampler.
+        expect(rms(out, out.length - 1000, out.length)).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it('removes content that k > 1 would push above the Nyquist frequency', () => {
+    // A 10 kHz hiss scaled by 4 would land at 40 kHz, above 24 kHz: it must go, not fold back.
+    const hiss = new Float32Array(FS / 2).map((_, i) => 0.3 * Math.sin((2 * Math.PI * 10000 * i) / FS));
+    const out = modulate(hiss, FS, { f0ShiftCents: 0, formantScale: 4 });
+    expect(rms(out, 2000, out.length - 2000)).toBeLessThan(0.001 * rms(hiss));
+  });
+
+  it('combines with F0 Shift: F0 follows the shift and the formants follow k', () => {
+    const vowel = syntheticVowel({ sampleRate: FS, durationS: 1, f0: 100, formants: FORMANTS });
+    const both = modulate(vowel, FS, { f0ShiftCents: 700, formantScale: 1.2 });
+    expectWithin(medianF0(trackPitch(both, FS), 0.2, 0.8), 149.83, 0.01);
+    const peaks = lpcPeaks(excerpt(both), FS, 50, 4000);
+    for (const { frequency } of FORMANTS) expectWithin(nearest(peaks, frequency * 1.2), frequency * 1.2, 0.05);
+  });
+});

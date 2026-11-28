@@ -10,6 +10,15 @@ export interface PsolaFactors {
   readonly durationFactor: number;
 }
 
+export interface PsolaOptions {
+  /**
+   * Largest gap, in samples, between two marks of one voiced run. Defaults
+   * to `MAX_PERIOD_S` at `sampleRate`. The Formant Dispersion Scale relabels
+   * the sample rate, but which marks form a run is a property of the source.
+   */
+  readonly maxMarkGap?: number;
+}
+
 /** Unvoiced pseudo-periods are drawn from this range (Praat), so noise does not turn into a buzz. */
 const UNVOICED_PERIOD_S: readonly [number, number] = [0.008, 0.012];
 
@@ -23,15 +32,22 @@ const UNVOICED_PERIOD_S: readonly [number, number] = [0.008, 0.012];
  *
  * Overlapping grains are divided by the window sum where it exceeds 1, so
  * raising F0 does not raise the level. Deterministic: the same input gives
- * the same output.
+ * the same output. `sampleRate` sets the unvoiced pseudo-periods (and the
+ * default `maxMarkGap`).
  */
-export function psola(samples: Float32Array, sampleRate: number, marks: PitchMarks, factors: PsolaFactors): Float32Array {
+export function psola(
+  samples: Float32Array,
+  sampleRate: number,
+  marks: PitchMarks,
+  factors: PsolaFactors,
+  options: PsolaOptions = {},
+): Float32Array {
   const { pitchFactor, durationFactor } = factors;
   if (!(pitchFactor > 0) || !(durationFactor > 0)) throw new Error('PSOLA factors must be positive');
   const outLength = Math.round(samples.length * durationFactor);
   const out = new Float64Array(outLength);
   const windowSum = new Float64Array(outLength);
-  const maxPeriod = MAX_PERIOD_S * sampleRate;
+  const maxPeriod = options.maxMarkGap ?? MAX_PERIOD_S * sampleRate;
   const n = marks.length;
   const linkedLeft = (i: number) => i > 0 && marks[i] - marks[i - 1] <= maxPeriod;
   const linkedRight = (i: number) => i < n - 1 && marks[i + 1] - marks[i] <= maxPeriod;
