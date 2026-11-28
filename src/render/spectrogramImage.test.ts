@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeSpectrogram } from '../dsp/spectrogram';
-import { WIDEBAND } from '../dsp/analysisSettings';
+import { NARROWBAND, WIDEBAND } from '../dsp/analysisSettings';
 import { renderSpectrogramImage, type SpectrogramView } from './spectrogramImage';
 import { DEFAULT_FREQUENCY_AXIS } from './frequencyAxis';
 import { INFERNO, colorAt } from './colormap';
@@ -46,6 +46,25 @@ describe('renderSpectrogramImage', () => {
     // Linear 20 Hz - 10 kHz, top row is 10 kHz: 2 kHz sits ~80% of the way down.
     const expectedRow = Math.round((1 - (2000 - 20) / (10000 - 20)) * VIEW.height);
     expect(Math.abs(brightestRow(img, 10) - expectedRow)).toBeLessThanOrEqual(2);
+  });
+
+  it('draws a tone at its height on a Log axis', () => {
+    const spec = computeSpectrogram(signal(2, [{ from: 0, to: 2, hz: 1000, amp: 0.5 }]), SR, WIDEBAND);
+    const axis = { scale: 'log', minHz: 20, maxHz: 8000 } as const;
+    const img = renderSpectrogramImage(spec, { ...VIEW, frequencyAxis: axis });
+    const expectedRow = Math.round((1 - Math.log(1000 / 20) / Math.log(8000 / 20)) * VIEW.height);
+    expect(Math.abs(brightestRow(img, 10) - expectedRow)).toBeLessThanOrEqual(2);
+  });
+
+  it('never loses a narrow harmonic between pixel rows where one row spans many FFT bins', () => {
+    const axis = { scale: 'log', minHz: 20, maxHz: 8000 } as const;
+    const sum = (rgb: number[]) => rgb[0] + rgb[1] + rgb[2];
+    for (const hz of [3100, 3500, 4300, 5900]) {
+      const spec = computeSpectrogram(signal(1, [{ from: 0, to: 1, hz, amp: 0.5 }]), SR, NARROWBAND);
+      const img = renderSpectrogramImage(spec, { ...VIEW, height: 20, frequencyAxis: axis });
+      const row = brightestRow(img, 10);
+      expect(sum(pixel(img, 10, row).slice(0, 3)), `${hz} Hz`).toBeGreaterThanOrEqual(sum(colorAt(INFERNO, 0.95)));
+    }
   });
 
   it('places time on a fixed Time Span from the left edge: a 2 s Recording fills only the first fifth of a 10 s Track', () => {
