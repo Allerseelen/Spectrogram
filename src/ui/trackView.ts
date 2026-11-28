@@ -50,6 +50,11 @@ export class TrackView {
     this.requestDraw();
   }
 
+  /** The Spectrogram with its axes as drawn on screen (for Export Stack PNG). */
+  get image(): HTMLCanvasElement {
+    return this.canvas;
+  }
+
   /** The time shown across the Spectrogram (zoom will narrow it). */
   timeView(): TimeView {
     return { startS: 0, endS: this.settings.timeSpanS };
