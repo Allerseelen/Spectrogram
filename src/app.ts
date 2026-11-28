@@ -6,6 +6,7 @@ import { warnBeforeClose } from './ui/closeWarning';
 import { ImportControl } from './ui/importControl';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { createExportStackButton } from './ui/exportStackButton';
+import { createF0ContourToggle } from './ui/f0ContourToggle';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
 import { createPlayStackControl } from './ui/playStackControl';
@@ -29,14 +30,17 @@ export function createApp(root: HTMLElement): void {
   const client = new AnalysisClient();
   const stack = new Stack();
   const output = new WebAudioOutput();
-  const stackView = new StackView(stack, () => store.settings, output);
+  const modulation = new ModulationClient();
+  // The F0 contour uses PSOLA's own pitch tracker and its per-Recording cache (SPEC §10).
+  const stackView = new StackView(
+    stack, () => store.settings, output, (recording) => modulation.analyse(recording).then((a) => a.pitch),
+  );
   // Analyse a stored Recording in the worker (imports, Derived Tracks and settings redraws).
   const analyze: AnalyzeRecording = (recording, analysis) => {
     const job = client.start(recording.sampleRate, analysis);
     job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
     return job.finish();
   };
-  const modulation = new ModulationClient();
   const modulate = (recording: Recording, params: ModulationParams) => modulation.modulate(recording, params);
   const modulationPanel = new ModulationPanel(
     stack,
@@ -69,6 +73,7 @@ export function createApp(root: HTMLElement): void {
     ...importControl.elements,
     ...createSettingsControls(store),
     createFrequencyAxisControls(store),
+    createF0ContourToggle(store),
     createTimeSpanControls(store, stack),
     createZoomControls(stackView),
     exportStack,

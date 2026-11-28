@@ -1,0 +1,47 @@
+import type { Recording } from '../audio/recorder';
+import type { PitchTrack } from '../modulation/pitch';
+
+/** Measures a Recording's F0 (the app passes the modulation worker's pitch tracker, which PSOLA also uses). */
+export type PitchOf = (recording: Recording) => Promise<PitchTrack>;
+
+/**
+ * One Track's F0 contour (SPEC §10): measured from the Track's own
+ * Recording, only while the contour is shown, once per Recording. A Derived
+ * Track therefore shows its own shifted contour. When the Track's Recording
+ * changes the contour is measured again and any answer for the old
+ * Recording is dropped.
+ */
+export class TrackContour {
+  private recording: Recording | null = null;
+  private shown = false;
+  /** The Recording `measured` belongs to, or is being measured for. */
+  private measuring: Recording | null = null;
+  private measured: PitchTrack | null = null;
+
+  /** `onChange` is called when a measurement arrives that changes `pitch`. */
+  constructor(private readonly pitchOf: PitchOf, private readonly onChange: () => void) {}
+
+  /** The pitch track to draw now, or null (hidden, empty Track, or not measured yet). */
+  get pitch(): PitchTrack | null {
+    return this.shown && this.recording !== null && this.measuring === this.recording ? this.measured : null;
+  }
+
+  /** Call with the Track's current Recording (null while empty or recording) and the Stack's toggle. */
+  update(recording: Recording | null, shown: boolean): void {
+    this.recording = recording;
+    this.shown = shown;
+    if (!shown || recording === null || recording === this.measuring) return;
+    this.measuring = recording;
+    this.measured = null;
+    this.pitchOf(recording).then(
+      (pitch) => {
+        if (this.measuring !== recording) return;
+        this.measured = pitch;
+        this.onChange();
+      },
+      () => {
+        if (this.measuring === recording) this.measuring = null; // retry on the next update
+      },
+    );
+  }
+}

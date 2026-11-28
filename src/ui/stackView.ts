@@ -10,6 +10,7 @@ import { deleteTrackPrompt } from '../stack/trackManagement';
 import { derivedTrackCount } from '../stack/derivedTrack';
 import type { Region } from '../playback/region';
 import { TimeZoom } from '../stack/timeZoom';
+import { TrackContour, type PitchOf } from '../stack/trackContour';
 import { exportTrackWav, type TrackImage } from './stackExport';
 import { TrackNameField } from './trackNameField';
 import { TrackHoverView } from './trackHoverView';
@@ -25,6 +26,8 @@ interface TrackEntry {
   readonly deleteButton: HTMLButtonElement;
   readonly exportButton: HTMLButtonElement;
   readonly hover: TrackHoverView;
+  /** The Track's F0 contour, measured from its own Recording (SPEC §10). */
+  readonly contour: TrackContour;
   /** The Recording `playback` holds, to spot when the Track's Recording changes. */
   recording: Recording | null;
 }
@@ -47,12 +50,14 @@ export class StackView {
 
   /**
    * `settings` reads the current Stack settings (for Tracks added later);
-   * `output` plays every Track's audio.
+   * `output` plays every Track's audio; `pitchOf` measures a Recording's F0
+   * for the contour overlay.
    */
   constructor(
     private readonly stack: Stack,
     private readonly settings: () => StackSettings,
     private readonly output: AudioOutput,
+    private readonly pitchOf: PitchOf,
   ) {
     this.element = document.createElement('div');
     this.element.className = 'stack';
@@ -124,7 +129,12 @@ export class StackView {
       const { view, playbackView, hover } = entry;
       return [{
         get recording() { return stack.track(track.id)?.recording ?? null; },
-        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); hover.refresh(); },
+        setSettings: (s: StackSettings) => {
+          view.setSettings(s);
+          this.updateContour(entry, s.showF0Contour);
+          playbackView.refresh();
+          hover.refresh();
+        },
         setSpectrogram: (spec: Spectrogram | null) => view.setSpectrogram(spec),
       }];
     });
@@ -144,6 +154,7 @@ export class StackView {
           entry.recording = e.track.recording;
           entry.playback.setRecording(e.track.recording);
           entry.exportButton.disabled = e.track.recording === null;
+          this.updateContour(entry);
         }
         break;
       }
@@ -197,9 +208,18 @@ export class StackView {
     playbackView.controls.append(exportButton);
     // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
     const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
-    this.entries.set(id, { view, name: field, playback, playbackView, deleteButton, exportButton, hover, recording });
+    const contour = new TrackContour(this.pitchOf, () => view.setPitch(contour.pitch));
+    const entry: TrackEntry = { view, name: field, playback, playbackView, deleteButton, exportButton, hover, contour, recording };
+    this.entries.set(id, entry);
+    this.updateContour(entry);
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
     this.refreshStates();
+  }
+
+  /** Measure, show or hide the Track's F0 contour after its Recording or the toggle changed. */
+  private updateContour(entry: TrackEntry, shown = this.settings().showF0Contour): void {
+    entry.contour.update(entry.recording, shown);
+    entry.view.setPitch(entry.contour.pitch);
   }
 
   /** The X button that deletes this Track, after confirmation (SPEC §1). */
