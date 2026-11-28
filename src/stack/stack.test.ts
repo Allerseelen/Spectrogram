@@ -72,16 +72,6 @@ describe('Stack: recording a new Track', () => {
 });
 
 describe('Stack: Selected Track', () => {
-  function stackWithTracks(n: number): Stack {
-    const stack = new Stack();
-    for (let i = 0; i < n; i++) {
-      stack.startRecordingNewTrack();
-      stack.finishRecording(fakeRecording(1));
-    }
-    stack.select(null);
-    return stack;
-  }
-
   it('selects at most one Track at a time', () => {
     const stack = stackWithTracks(3);
     const [a, b] = stack.tracks;
@@ -152,6 +142,81 @@ describe('Stack: renaming a Track', () => {
   });
 });
 
+describe('Stack: deleting a Track', () => {
+  it('removes that Track and keeps the others in order', () => {
+    const stack = stackWithTracks(3);
+    const [a, b, c] = stack.tracks;
+    expect(stack.remove(b.id)).toBe(true);
+    expect(stack.tracks.map((t) => t.id)).toEqual([a.id, c.id]);
+  });
+
+  it('deletes any Track, not just the Selected Track, and keeps the selection', () => {
+    const stack = stackWithTracks(2);
+    const [a, b] = stack.tracks;
+    stack.select(a.id);
+    stack.remove(b.id);
+    expect(stack.selectedTrack?.id).toBe(a.id);
+  });
+
+  it('clears the selection when the Selected Track is deleted', () => {
+    const stack = stackWithTracks(2);
+    const [a] = stack.tracks;
+    stack.select(a.id);
+    stack.remove(a.id);
+    expect(stack.selectedTrack).toBeNull();
+  });
+
+  it('refuses to delete the Track being recorded, or one not in the Stack', () => {
+    const stack = stackWithTracks(1);
+    const recording = stack.startRecordingNewTrack();
+    expect(stack.remove(recording.id)).toBe(false);
+    expect(stack.remove(999)).toBe(false);
+    expect(stack.tracks).toHaveLength(2);
+  });
+
+  it('frees the deleted Track\'s "Track N" number', () => {
+    const stack = stackWithTracks(2);
+    stack.remove(stack.tracks[0].id);
+    expect(stack.startRecordingNewTrack().name).toBe('Track 1');
+  });
+});
+
+describe('Stack: reordering Tracks', () => {
+  it('moves a Track to a new position', () => {
+    const stack = stackWithTracks(4);
+    const [a, b, c, d] = stack.tracks;
+    expect(stack.move(a.id, 2)).toBe(true);
+    expect(stack.tracks.map((t) => t.id)).toEqual([b.id, c.id, a.id, d.id]);
+    expect(stack.move(d.id, 0)).toBe(true);
+    expect(stack.tracks.map((t) => t.id)).toEqual([d.id, b.id, c.id, a.id]);
+  });
+
+  it('clamps the position to the Stack', () => {
+    const stack = stackWithTracks(3);
+    const [a, b, c] = stack.tracks;
+    stack.move(a.id, 99);
+    expect(stack.tracks.map((t) => t.id)).toEqual([b.id, c.id, a.id]);
+    stack.move(a.id, -5);
+    expect(stack.tracks.map((t) => t.id)).toEqual([a.id, b.id, c.id]);
+  });
+
+  it('does nothing for a Track already there, or one not in the Stack', () => {
+    const stack = stackWithTracks(2);
+    const [a, b] = stack.tracks;
+    expect(stack.move(a.id, 0)).toBe(false);
+    expect(stack.move(999, 1)).toBe(false);
+    expect(stack.tracks.map((t) => t.id)).toEqual([a.id, b.id]);
+  });
+
+  it('keeps the selection and the recording Track', () => {
+    const stack = stackWithTracks(2);
+    const fresh = stack.startRecordingNewTrack();
+    stack.move(fresh.id, 0);
+    expect(stack.selectedTrack?.id).toBe(fresh.id);
+    expect(stack.recordingTrack?.id).toBe(fresh.id);
+  });
+});
+
 describe('Stack: events', () => {
   function record(stack: Stack): StackEvent[] {
     const events: StackEvent[] = [];
@@ -206,6 +271,30 @@ describe('Stack: events', () => {
     ]);
   });
 
+  it('reports deleting the Selected Track', () => {
+    const stack = stackWithTracks(2);
+    const [a] = stack.tracks;
+    stack.select(a.id);
+    const events = record(stack);
+    stack.remove(a.id);
+    stack.remove(a.id); // already gone
+
+    expect(events).toEqual([
+      { type: 'selection-changed', selectedId: null },
+      { type: 'track-removed', trackId: a.id },
+    ]);
+  });
+
+  it('reports a move with the Track\'s new index, and nothing for a no-op move', () => {
+    const stack = stackWithTracks(3);
+    const [a] = stack.tracks;
+    const events = record(stack);
+    stack.move(a.id, 0);
+    stack.move(a.id, 2);
+
+    expect(events).toEqual([{ type: 'track-moved', trackId: a.id, index: 2 }]);
+  });
+
   it('stops notifying after unsubscribe', () => {
     const stack = new Stack();
     const events: StackEvent[] = [];
@@ -215,6 +304,17 @@ describe('Stack: events', () => {
     expect(events).toEqual([]);
   });
 });
+
+/** A Stack of `n` recorded Tracks with no Selected Track. */
+function stackWithTracks(n: number): Stack {
+  const stack = new Stack();
+  for (let i = 0; i < n; i++) {
+    stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+  }
+  stack.select(null);
+  return stack;
+}
 
 function fakeRecording(seconds: number, sampleRate = 1000) {
   return { sampleRate, samples: new Float32Array(seconds * sampleRate) };
