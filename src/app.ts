@@ -5,6 +5,7 @@ import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
 import { createSettingsControls } from './ui/settingsControls';
+import { createStackSizeWarning } from './ui/stackSizeWarning';
 import { StackView } from './ui/stackView';
 import { AnalysisClient } from './worker/analysisClient';
 import { WebAudioOutput } from './playback/webAudioOutput';
@@ -30,7 +31,7 @@ export function createApp(root: HTMLElement): void {
     status: (message) => { status.textContent = message; },
   });
   header.append(recordControl.button, ...createSettingsControls(store), createFrequencyAxisControls(store), status);
-  root.append(header, stackView.element);
+  root.append(header, createStackSizeWarning(stack), stackView.element);
 
   // Stack settings are locked while any Track records (SPEC §2).
   stack.subscribe((e) => {
