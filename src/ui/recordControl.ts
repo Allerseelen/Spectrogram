@@ -1,4 +1,4 @@
-import { startRecording, type ActiveRecording } from '../audio/recorder';
+import { startRecording, type ActiveRecording, type Recording } from '../audio/recorder';
 import type { Stack } from '../stack/stack';
 import type { StackSettings } from '../stack/stackSettings';
 import type { AnalysisClient } from '../worker/analysisClient';
@@ -21,6 +21,8 @@ export class RecordControl {
       stackView: StackView;
       client: AnalysisClient;
       settings: () => StackSettings;
+      /** Called with the new Track's Recording once it is stored (settings are unlocked by then). */
+      recorded: (recording: Recording) => void;
       status: (message: string) => void;
     },
   ) {
@@ -51,11 +53,11 @@ export class RecordControl {
   }
 
   private async recordNewTrack(): Promise<void> {
-    const { stack, stackView, client, settings, status } = this.options;
+    const { stack, stackView, client, settings, recorded, status } = this.options;
     if (this.isRecording) return;
     const track = stack.startRecordingNewTrack();
     const view = stackView.trackView(track.id);
-    const { timeSpanS, analysis } = settings();
+    const { recordingLimitS, analysis } = settings();
     status('');
     this.starting = true;
     this.stopRequested = false;
@@ -63,7 +65,7 @@ export class RecordControl {
     let active: ActiveRecording;
     try {
       active = await startRecording({
-        maxSeconds: timeSpanS,
+        maxSeconds: recordingLimitS,
         analysis,
         client,
         onFrames: (spec) => view?.setSpectrogram(spec),
@@ -84,6 +86,7 @@ export class RecordControl {
       const result = await active.done;
       stack.finishRecording(result.recording);
       view?.setSpectrogram(result.spectrogram);
+      recorded(result.recording);
       const seconds = result.recording.samples.length / result.recording.sampleRate;
       status(`Recorded ${seconds.toFixed(2)} s at ${result.recording.sampleRate} Hz`);
       stackView.editName(track.id);

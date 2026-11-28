@@ -1,6 +1,7 @@
 import { Stack } from './stack/stack';
 import { createStackRedraw } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
+import { holdNewTrack } from './stack/timeSpan';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
@@ -28,6 +29,7 @@ export function createApp(root: HTMLElement): void {
     stackView,
     client,
     settings: () => store.settings,
+    recorded: (recording) => holdNewTrack(store, recording),
     status: (message) => { status.textContent = message; },
   });
   header.append(recordControl.button, ...createSettingsControls(store), createFrequencyAxisControls(store), createTimeSpanControls(store, stack), status);

@@ -7,8 +7,10 @@ import { INFERNO, type Colormap } from '../render/colormap';
  * per-Track overrides. Later tickets add the controls that change these.
  */
 export interface StackSettings {
-  /** Time Span in seconds: the shared time axis and the longest new Recording. */
+  /** Time Span in seconds: the length of the shared time axis. */
   readonly timeSpanS: number;
+  /** The longest a new Recording can run, in seconds: the last chosen Time Span preset (Fit to signal leaves it). */
+  readonly recordingLimitS: number;
   readonly analysis: AnalysisSettings;
   readonly frequencyAxis: FrequencyAxis;
   readonly colormap: Colormap;
@@ -18,6 +20,7 @@ export const DEFAULT_TIME_SPAN_S = 10;
 
 export const DEFAULT_STACK_SETTINGS: StackSettings = {
   timeSpanS: DEFAULT_TIME_SPAN_S,
+  recordingLimitS: DEFAULT_TIME_SPAN_S,
   analysis: WIDEBAND,
   frequencyAxis: DEFAULT_FREQUENCY_AXIS,
   colormap: INFERNO,
