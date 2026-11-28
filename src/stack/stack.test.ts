@@ -399,6 +399,32 @@ describe('Stack: re-recording a Track', () => {
     ]);
   });
 
+  it('turns a re-recorded Derived Track into an ordinary Track holding its new Recording', () => {
+    const stack = new Stack();
+    const source = stack.addTrack('vowel a', fakeRecording(1));
+    const derivation = { original: source.recording!, originalName: 'vowel a', params: { f0ShiftCents: 400 } };
+    const derived = stack.addDerivedTrack(source.id, fakeRecording(1), derivation);
+    stack.startReRecording(derived.id);
+    const replacement = fakeRecording(2);
+    stack.finishRecording(replacement);
+
+    const track = stack.track(derived.id)!;
+    expect(track.recording).toBe(replacement);
+    expect(track.derivation).toBeUndefined();
+    expect('derivation' in track).toBe(false);
+  });
+
+  it('keeps a Derived Track derived when its re-recording is abandoned', () => {
+    const stack = new Stack();
+    const source = stack.addTrack('vowel a', fakeRecording(1));
+    const derivation = { original: source.recording!, originalName: 'vowel a', params: { f0ShiftCents: 400 } };
+    const derived = stack.addDerivedTrack(source.id, fakeRecording(1), derivation);
+    stack.startReRecording(derived.id);
+    stack.abandonRecording();
+
+    expect(stack.track(derived.id)?.derivation).toBe(derivation);
+  });
+
   it('re-records only when no Track is recording, and only existing Tracks', () => {
     const stack = new Stack();
     const track = stack.startRecordingNewTrack();

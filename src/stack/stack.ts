@@ -167,12 +167,16 @@ export class Stack {
     return track;
   }
 
-  /** Store the finished Recording on the recording Track (replacing any old one) and end recording. */
+  /**
+   * Store the finished Recording on the recording Track (replacing any old
+   * one) and end recording. A re-recorded Derived Track becomes an ordinary
+   * Track: its new Recording is not derived from anything.
+   */
   finishRecording(recording: Recording): Track {
     const id = this.recordingId;
     if (id === null) throw new Error('No Track is recording');
     this.replacedRecording = null;
-    const track = this.replace(id, { recording });
+    const track = this.replace(id, { recording }, 'derivation');
     this.setRecording(null);
     return track;
   }
@@ -263,10 +267,12 @@ export class Stack {
     return id === null ? null : this.list.find((t) => t.id === id) ?? null;
   }
 
-  private replace(id: TrackId, change: Partial<Omit<Track, 'id'>>): Track {
+  /** Replace a Track by a copy with `change` merged in and the optional `drop` field removed. */
+  private replace(id: TrackId, change: Partial<Omit<Track, 'id'>>, drop?: 'derivation'): Track {
     const index = this.list.findIndex((t) => t.id === id);
     if (index < 0) throw new Error(`No Track with id ${id}`);
-    const track = { ...this.list[index], ...change };
+    const track: { -readonly [K in keyof Track]: Track[K] } = { ...this.list[index], ...change };
+    if (drop) delete track[drop];
     this.list = this.list.map((t, i) => (i === index ? track : t));
     this.emit({ type: 'track-changed', track });
     return track;
