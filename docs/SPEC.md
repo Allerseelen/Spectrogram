@@ -114,7 +114,7 @@ All settings below apply to the whole Stack. There are no per-Track overrides. C
 
 - **Per Track**: Play, Pause, Stop.
   - Pause keeps the playhead position. Stop returns it to 0.
-- **Play Stack** (shortcut **Shift+Space**): plays Tracks top to bottom in sequence, with a 0.5 s gap. The playhead moves through each Track in turn.
+- **Play Stack** (shortcut **Shift+Space**): plays Tracks top to bottom in sequence, with a 0.5 s gap. If a Track has a Region, only the Region plays. The playhead moves through each Track in turn.
 - **Space**: play/pause the Selected Track.
 - **Esc**: stop playback (or recording).
 - A moving playhead line shows the current position.
