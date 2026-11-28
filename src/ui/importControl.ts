@@ -1,6 +1,6 @@
 import { decodeWithBrowser } from '../audio/browserDecoder';
 import { ImportError, importAudioFile } from '../audio/importAudio';
-import type { Recording } from '../audio/recorder';
+import { durationS, type Recording } from '../audio/recording';
 import type { AnalyzeRecording } from '../stack/redraw';
 import { sameValue } from '../stack/settingsStore';
 import type { Stack } from '../stack/stack';
@@ -63,7 +63,7 @@ export class ImportControl {
     const { recording } = imported;
     const track = stack.addTrack(imported.name, recording);
     onImported(recording);
-    const seconds = (recording.samples.length / recording.sampleRate).toFixed(2);
+    const seconds = durationS(recording).toFixed(2);
     status(imported.truncatedFromS === null
       ? `Imported "${file.name}": ${seconds} s at ${recording.sampleRate} Hz`
       : `Imported the first ${seconds} s of "${file.name}" (${imported.truncatedFromS.toFixed(1)} s long)`);

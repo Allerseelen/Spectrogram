@@ -1,5 +1,6 @@
 import { microphoneErrorMessage } from '../audio/microphoneError';
-import { startRecording, type ActiveRecording, type Recording } from '../audio/recorder';
+import { durationS, type Recording } from '../audio/recording';
+import { startRecording, type ActiveRecording } from '../audio/recorder';
 import type { Spectrogram } from '../dsp/spectrogram';
 import type { Stack, Track, TrackId } from '../stack/stack';
 import type { StackSettings } from '../stack/stackSettings';
@@ -132,7 +133,7 @@ export class RecordControl {
       stack.finishRecording(result.recording);
       view?.setSpectrogram(result.spectrogram);
       recorded(result.recording);
-      const seconds = result.recording.samples.length / result.recording.sampleRate;
+      const seconds = durationS(result.recording);
       status(`Recorded ${seconds.toFixed(2)} s at ${result.recording.sampleRate} Hz`);
       stackView.editName(track.id);
     } catch (err) {

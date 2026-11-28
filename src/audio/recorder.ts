@@ -2,13 +2,11 @@ import type { AnalysisSettings } from '../dsp/analysisSettings';
 import type { Spectrogram } from '../dsp/spectrogram';
 import type { AnalysisClient } from '../worker/analysisClient';
 import { openMicrophone } from './microphone';
+import type { Recording } from './recording';
 import { RecordingBuffer } from './recordingBuffer';
 
-/** The audio of one Recording: mono samples at their native rate. (Names live on the Track.) */
-export interface Recording {
-  readonly sampleRate: number;
-  readonly samples: Float32Array;
-}
+/** Re-exported for the many modules that import it from here. */
+export type { Recording } from './recording';
 
 export interface RecordingResult {
   readonly recording: Recording;
