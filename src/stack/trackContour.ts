@@ -1,13 +1,18 @@
 import type { Recording } from '../audio/recorder';
 import type { PitchTrack } from '../modulation/pitch';
 
-/** Measures a Recording's F0 (the app passes the modulation worker's pitch tracker, which PSOLA also uses). */
-export type PitchOf = (recording: Recording) => Promise<PitchTrack>;
+/**
+ * Measures a Recording's F0, searching around `f0ShiftCents` (a Derived
+ * Track's F0 Shift, 0 otherwise). The app passes the modulation worker's
+ * pitch tracker, which PSOLA also uses.
+ */
+export type PitchOf = (recording: Recording, f0ShiftCents: number) => Promise<PitchTrack>;
 
 /**
  * One Track's F0 contour (SPEC §10): measured from the Track's own
  * Recording, only while the contour is shown, once per Recording. A Derived
- * Track therefore shows its own shifted contour. When the Track's Recording
+ * Track therefore shows its own shifted contour, searched around its F0
+ * Shift so it is found even two octaves away. When the Track's Recording
  * changes the contour is measured again and any answer for the old
  * Recording is dropped.
  */
@@ -26,14 +31,17 @@ export class TrackContour {
     return this.shown && this.recording !== null && this.measuring === this.recording ? this.measured : null;
   }
 
-  /** Call with the Track's current Recording (null while empty or recording) and the Stack's toggle. */
-  update(recording: Recording | null, shown: boolean): void {
+  /**
+   * Call with the Track's current Recording (null while empty or recording),
+   * the Stack's toggle and, for a Derived Track, its F0 Shift.
+   */
+  update(recording: Recording | null, shown: boolean, f0ShiftCents = 0): void {
     this.recording = recording;
     this.shown = shown;
     if (!shown || recording === null || recording === this.measuring) return;
     this.measuring = recording;
     this.measured = null;
-    this.pitchOf(recording).then(
+    this.pitchOf(recording, f0ShiftCents).then(
       (pitch) => {
         if (this.measuring !== recording) return;
         this.measured = pitch;

@@ -13,8 +13,9 @@ function pitchTrack(hz: number): PitchTrack {
 
 /** A pitch tracker whose answers the test releases by hand. */
 function fakeTracker() {
-  const calls: { recording: Recording; resolve: (p: PitchTrack) => void; reject: (e: Error) => void }[] = [];
-  const pitchOf = (rec: Recording) => new Promise<PitchTrack>((resolve, reject) => calls.push({ recording: rec, resolve, reject }));
+  const calls: { recording: Recording; f0ShiftCents: number; resolve: (p: PitchTrack) => void; reject: (e: Error) => void }[] = [];
+  const pitchOf = (rec: Recording, f0ShiftCents: number) =>
+    new Promise<PitchTrack>((resolve, reject) => calls.push({ recording: rec, f0ShiftCents, resolve, reject }));
   return { calls, pitchOf };
 }
 
@@ -58,6 +59,14 @@ describe('TrackContour', () => {
     contour.update(rec, true);
     expect(contour.pitch).toBe(measured);
     expect(tracker.calls).toHaveLength(1);
+  });
+
+  it("measures a Derived Track's Recording around its F0 Shift", () => {
+    const tracker = fakeTracker();
+    const contour = new TrackContour(tracker.pitchOf, () => {});
+    const rec = recording();
+    contour.update(rec, true, 2400);
+    expect(tracker.calls.map((c) => [c.recording, c.f0ShiftCents])).toEqual([[rec, 2400]]);
   });
 
   it("re-measures when the Track's Recording changes, dropping the old answer", async () => {

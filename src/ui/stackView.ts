@@ -19,6 +19,7 @@ import { TrackReorder } from './trackReorder';
 import { TrackView } from './trackView';
 
 interface TrackEntry {
+  readonly id: TrackId;
   readonly view: TrackView;
   readonly name: TrackNameField;
   readonly playback: TrackPlayback;
@@ -209,7 +210,7 @@ export class StackView {
     // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
     const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
     const contour = new TrackContour(this.pitchOf, () => view.setPitch(contour.pitch));
-    const entry: TrackEntry = { view, name: field, playback, playbackView, deleteButton, exportButton, hover, contour, recording };
+    const entry: TrackEntry = { id, view, name: field, playback, playbackView, deleteButton, exportButton, hover, contour, recording };
     this.entries.set(id, entry);
     this.updateContour(entry);
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
@@ -218,7 +219,7 @@ export class StackView {
 
   /** Measure, show or hide the Track's F0 contour after its Recording or the toggle changed. */
   private updateContour(entry: TrackEntry, shown = this.settings().showF0Contour): void {
-    entry.contour.update(entry.recording, shown);
+    entry.contour.update(entry.recording, shown, this.stack.track(entry.id)?.derivation?.params.f0ShiftCents ?? 0);
     entry.view.setPitch(entry.contour.pitch);
   }
 

@@ -43,6 +43,12 @@ describe('ModulationClient', () => {
     expect(await client.analyse(RECORDING)).toEqual(analyseSource(RECORDING.samples, FS));
   });
 
+  it("analyses a Derived Track's Recording around its F0 Shift", async () => {
+    const client = new ModulationClient(hostPort());
+    const derived: Recording = { sampleRate: FS, samples: RECORDING.samples.slice() };
+    expect(await client.analyse(derived, 2400)).toEqual(analyseSource(derived.samples, FS, 2400));
+  });
+
   it('rejects when the worker reports an error', async () => {
     const client = new ModulationClient(hostPort());
     await expect(client.modulate(RECORDING, { f0ShiftCents: Number.NaN })).rejects.toThrow();

@@ -31,6 +31,17 @@ describe('modulate: F0 Shift', () => {
     expectWithin(medianF0(trackPitch(modulate(vowel, FS, { f0ShiftCents: 700 }, analysis), FS), 0.2, 0.8), 299.66, 0.01);
   });
 
+  it("measures a Derived Track's own contour when told its F0 Shift, even two octaves away", () => {
+    const FS16 = 16000;
+    const high = syntheticVowel({ sampleRate: FS16, durationS: 1, f0: 220 });
+    const up = modulate(high, FS16, { f0ShiftCents: 2400 });
+    expectWithin(medianF0(analyseSource(up, FS16, 2400).pitch, 0.2, 0.8), 880, 0.02);
+
+    const low = syntheticVowel({ sampleRate: FS16, durationS: 1, f0: 120 });
+    const down = modulate(low, FS16, { f0ShiftCents: -2400 });
+    expectWithin(medianF0(analyseSource(down, FS16, -2400).pitch, 0.2, 0.8), 30, 0.02);
+  });
+
   it('preserves the duration and sample count at every shift', () => {
     const vowel = syntheticVowel({ sampleRate: 44100, durationS: 0.7, f0: 160 });
     const analysis = analyseSource(vowel, 44100);

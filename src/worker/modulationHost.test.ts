@@ -15,6 +15,13 @@ describe('modulation worker host', () => {
     expect(responses).toEqual([{ type: 'analysed', jobId: 4, analysis: analyseSource(VOWEL, FS) }]);
   });
 
+  it("analyses a Derived Track's Recording around its F0 Shift", () => {
+    const responses: ModulationResponse[] = [];
+    const host = createModulationHost((r) => responses.push(r));
+    host.handle({ type: 'analyse', jobId: 7, sampleRate: FS, samples: VOWEL.slice(), f0ShiftCents: 2400 });
+    expect(responses).toEqual([{ type: 'analysed', jobId: 7, analysis: analyseSource(VOWEL, FS, 2400) }]);
+  });
+
   it('modulates with a given analysis and returns the audio', () => {
     const responses: ModulationResponse[] = [];
     const host = createModulationHost((r) => responses.push(r));

@@ -28,12 +28,17 @@ export class ModulationClient {
     };
   }
 
-  /** The Recording's pitch track and pitch marks (also for the F0 contour overlay). */
-  analyse(recording: Recording): Promise<SourceAnalysis> {
+  /**
+   * The Recording's pitch track and pitch marks (also for the F0 contour
+   * overlay). `f0ShiftCents` is a Derived Track's F0 Shift: F0 is searched
+   * around it. A Recording belongs to one Track, so its first analysis is
+   * cached for it whatever shift later calls pass.
+   */
+  analyse(recording: Recording, f0ShiftCents = 0): Promise<SourceAnalysis> {
     let analysis = this.analyses.get(recording);
     if (!analysis) {
       analysis = this.request(
-        (jobId) => ({ type: 'analyse', jobId, sampleRate: recording.sampleRate, samples: recording.samples.slice() }),
+        (jobId) => ({ type: 'analyse', jobId, sampleRate: recording.sampleRate, samples: recording.samples.slice(), f0ShiftCents }),
         'analysed',
       ).then((r) => r.analysis);
       analysis.catch(() => this.analyses.delete(recording));

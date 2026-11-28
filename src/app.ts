@@ -34,7 +34,8 @@ export function createApp(root: HTMLElement): void {
   const modulation = new ModulationClient();
   // The F0 contour uses PSOLA's own pitch tracker and its per-Recording cache (SPEC §10).
   const stackView = new StackView(
-    stack, () => store.settings, output, (recording) => modulation.analyse(recording).then((a) => a.pitch),
+    stack, () => store.settings, output,
+    (recording, f0ShiftCents) => modulation.analyse(recording, f0ShiftCents).then((a) => a.pitch),
   );
   // Analyse a stored Recording in the worker (imports, Derived Tracks and settings redraws).
   const analyze: AnalyzeRecording = (recording, analysis) => {

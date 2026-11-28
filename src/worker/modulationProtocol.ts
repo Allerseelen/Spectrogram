@@ -8,7 +8,8 @@ import type { ModulationParams, SourceAnalysis } from '../modulation/modulate';
  * every `modulate`, so pitch tracking runs once per Recording.
  */
 export type ModulationRequest =
-  | { type: 'analyse'; jobId: number; sampleRate: number; samples: Float32Array }
+  /** `f0ShiftCents`: a Derived Track's F0 Shift, to search F0 around it (default 0). */
+  | { type: 'analyse'; jobId: number; sampleRate: number; samples: Float32Array; f0ShiftCents?: number }
   | {
     type: 'modulate';
     jobId: number;

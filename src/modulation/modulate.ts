@@ -1,4 +1,4 @@
-import { trackPitch, type PitchTrack } from './pitch';
+import { f0SearchRange, trackPitch, type PitchTrack } from './pitch';
 import { MAX_PERIOD_S, pitchMarks, type PitchMarks } from './pitchMarks';
 import { psola } from './psola';
 import { resample } from './resample';
@@ -23,8 +23,9 @@ export interface SourceAnalysis {
   readonly marks: PitchMarks;
 }
 
-export function analyseSource(samples: Float32Array, sampleRate: number): SourceAnalysis {
-  const pitch = trackPitch(samples, sampleRate);
+/** `f0ShiftCents`: for a Derived Track's Recording, its F0 Shift, so F0 is searched around it. */
+export function analyseSource(samples: Float32Array, sampleRate: number, f0ShiftCents = 0): SourceAnalysis {
+  const pitch = trackPitch(samples, sampleRate, f0SearchRange(f0ShiftCents));
   return { pitch, marks: pitchMarks(samples, sampleRate, pitch) };
 }
 

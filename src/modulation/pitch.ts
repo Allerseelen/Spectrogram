@@ -38,6 +38,23 @@ export const DEFAULT_PITCH_OPTIONS: PitchOptions = {
   voicedUnvoicedCost: 0.14,
 };
 
+/** Limits for a shifted search range: the window (3 / floor) and lag resolution stay workable. */
+const MIN_FLOOR_HZ = 20;
+const MAX_CEILING_HZ = 2400;
+
+/**
+ * The F0 search range for audio whose F0 was shifted by `f0ShiftCents`
+ * from a voice in the default range (a Derived Track, SPEC §9): the
+ * default floor and ceiling times 2^(cents/1200), clamped to 20-2400 Hz.
+ */
+export function f0SearchRange(f0ShiftCents: number): Pick<PitchOptions, 'floor' | 'ceiling'> {
+  const ratio = 2 ** (f0ShiftCents / 1200);
+  return {
+    floor: Math.max(MIN_FLOOR_HZ, DEFAULT_PITCH_OPTIONS.floor * ratio),
+    ceiling: Math.min(MAX_CEILING_HZ, DEFAULT_PITCH_OPTIONS.ceiling * ratio),
+  };
+}
+
 /** The analysis rate: pitch is tracked on a low-passed, decimated copy. */
 const MIN_ANALYSIS_RATE = 10000;
 

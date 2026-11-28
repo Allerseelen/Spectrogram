@@ -11,7 +11,7 @@ export function createModulationHost(post: (response: ModulationResponse) => voi
       try {
         switch (msg.type) {
           case 'analyse':
-            post({ type: 'analysed', jobId: msg.jobId, analysis: analyseSource(msg.samples, msg.sampleRate) });
+            post({ type: 'analysed', jobId: msg.jobId, analysis: analyseSource(msg.samples, msg.sampleRate, msg.f0ShiftCents) });
             return;
           case 'modulate':
             post({
