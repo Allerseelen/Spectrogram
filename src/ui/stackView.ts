@@ -52,13 +52,14 @@ export class StackView {
   /**
    * `settings` reads the current Stack settings (for Tracks added later);
    * `output` plays every Track's audio; `pitchOf` measures a Recording's F0
-   * for the contour overlay.
+   * for the contour overlay; `confirm` asks before a Track is deleted.
    */
   constructor(
     private readonly stack: Stack,
     private readonly settings: () => StackSettings,
     private readonly output: AudioOutput,
     private readonly pitchOf: PitchOf,
+    private readonly confirm: (question: string) => boolean,
   ) {
     this.element = document.createElement('div');
     this.element.className = 'stack';
@@ -235,7 +236,7 @@ export class StackView {
       const track = this.stack.track(id);
       if (!track) return;
       const prompt = deleteTrackPrompt({ name: track.name, derivedCount: derivedTrackCount(this.stack.tracks, track) });
-      if (window.confirm(prompt)) this.stack.remove(id);
+      if (this.confirm(prompt)) this.stack.remove(id);
     });
     return button;
   }

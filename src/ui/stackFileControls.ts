@@ -61,7 +61,7 @@ export function createStackFileControls(context: StackContext & { store: StackSe
       status(`Could not load "${file.name}" while a Track is recording.`);
       return;
     }
-    if (stack.tracks.length > 0 && !window.confirm(`Replace the current Stack with "${file.name}"? Tracks not saved will be lost.`)) {
+    if (stack.tracks.length > 0 && !context.confirm(`Replace the current Stack with "${file.name}"? Tracks not saved will be lost.`)) {
       return;
     }
 

@@ -5,7 +5,7 @@ import type { Stack, TrackId } from '../stack/stack';
 import type { StackSettings } from '../stack/stackSettings';
 import type { StackView } from './stackView';
 
-/** What the Stack header controls share: the Stack, its view, analysis, the settings and the status line. */
+/** What the Stack header controls share: the Stack, its view, analysis, the settings, the status line and confirmations. */
 export interface StackContext {
   readonly stack: Stack;
   readonly stackView: StackView;
@@ -15,6 +15,8 @@ export interface StackContext {
   readonly settings: () => StackSettings;
   /** Show a plain message in the header's status line. */
   readonly status: (message: string) => void;
+  /** Ask the user a yes/no question (the app passes `window.confirm`). */
+  readonly confirm: (question: string) => boolean;
 }
 
 /**

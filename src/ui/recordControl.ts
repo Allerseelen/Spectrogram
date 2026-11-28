@@ -2,11 +2,10 @@ import { microphoneErrorMessage } from '../audio/microphoneError';
 import { durationS, type Recording } from '../audio/recording';
 import { startRecording, type ActiveRecording } from '../audio/recorder';
 import type { Spectrogram } from '../dsp/spectrogram';
-import type { Stack, Track, TrackId } from '../stack/stack';
-import type { StackSettings } from '../stack/stackSettings';
+import type { Track, TrackId } from '../stack/stack';
 import type { AnalysisClient } from '../worker/analysisClient';
 import { LevelMeterView } from './levelMeterView';
-import type { StackView } from './stackView';
+import type { StackContext } from './stackContext';
 
 /**
  * The "Record new Track" / "Stop" button, the "Re-record Selected Track"
@@ -24,16 +23,10 @@ export class RecordControl {
   private stopRequested = false;
 
   constructor(
-    private readonly options: {
-      stack: Stack;
-      stackView: StackView;
+    private readonly options: StackContext & {
       client: AnalysisClient;
-      settings: () => StackSettings;
       /** Called with each new Recording once it is stored (settings are unlocked by then). */
       recorded: (recording: Recording) => void;
-      status: (message: string) => void;
-      /** Asks the user a yes/no question; defaults to `window.confirm`. */
-      confirm?: (question: string) => boolean;
     },
   ) {
     this.button = document.createElement('button');
@@ -74,10 +67,9 @@ export class RecordControl {
    * Recording. No-op while recording or if the user declines.
    */
   reRecord(id: TrackId): void {
-    const { stack } = this.options;
+    const { stack, confirm } = this.options;
     const track = stack.track(id);
     if (!track || this.isRecording || this.starting) return;
-    const confirm = this.options.confirm ?? ((q: string) => window.confirm(q));
     if (track.recording && !confirm(`Replace the Recording in "${track.name}"? The old Recording will be lost.`)) {
       return;
     }

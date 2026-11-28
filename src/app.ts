@@ -36,10 +36,12 @@ export function createApp(root: HTMLElement): void {
   if ('requestIdleCallback' in window) window.requestIdleCallback(() => output.prepare());
   else setTimeout(() => output.prepare(), 0);
   const modulation = new ModulationClient();
+  const confirm = (question: string) => window.confirm(question);
   // The F0 contour uses PSOLA's own pitch tracker and its per-Recording cache (SPEC §10).
   const stackView = new StackView(
     stack, () => store.settings, output,
     (recording, f0ShiftCents) => modulation.analyse(recording, f0ShiftCents).then((a) => a.pitch),
+    confirm,
   );
   // Analyse a stored Recording in the worker (imports, Derived Tracks and settings redraws).
   const analyze: AnalyzeRecording = (recording, analysis) => {
@@ -56,6 +58,7 @@ export function createApp(root: HTMLElement): void {
     analyze,
     settings: () => store.settings,
     status: (message) => { status.textContent = message; },
+    confirm,
   };
   const modulate = (recording: Recording, params: ModulationParams) => modulation.modulate(recording, params);
   const modulationPanel = new ModulationPanel(
