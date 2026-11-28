@@ -110,11 +110,21 @@ export function createApp(root: HTMLElement): void {
       else { stackView.stopPlayback(); modulationPanel.stop(); }
     } else if (action === 'play-pause-selected') {
       event.preventDefault(); // no page scroll, no click on a focused button
+      spaceTaken = true;
       const selected = stack.selectedTrack;
       if (selected && !recordControl.isRecording) stackView.playback(selected.id)?.toggle();
     } else if (action === 'play-stack') {
       event.preventDefault();
+      spaceTaken = true;
       if (!recordControl.isRecording) stackView.stackPlayback.toggle();
     }
+  });
+  // A focused button or checkbox acts on Space at keyup: swallow that keyup
+  // too, so a Space shortcut does not also click the focused control.
+  let spaceTaken = false;
+  document.addEventListener('keyup', (event) => {
+    if (event.key !== ' ' || !spaceTaken) return;
+    spaceTaken = false;
+    event.preventDefault();
   });
 }
