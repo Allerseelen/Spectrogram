@@ -1,0 +1,123 @@
+import { Stack } from './stack/stack';
+import { createStackRedraw, type AnalyzeRecording } from './stack/redraw';
+import { StackSettingsStore } from './stack/settingsStore';
+import { holdNewTrack, holdRecording } from './stack/timeSpan';
+import { warnBeforeClose } from './ui/closeWarning';
+import { ImportControl } from './ui/importControl';
+import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
+import { createExportStackButton } from './ui/exportStackButton';
+import { createStackFileControls } from './ui/stackFileControls';
+import { createF0ContourToggle } from './ui/f0ContourToggle';
+import { attachShortcuts } from './ui/keyboard';
+import { RecordControl } from './ui/recordControl';
+import { createPlayStackControl } from './ui/playStackControl';
+import { createSettingsControls } from './ui/settingsControls';
+import type { StackContext } from './ui/stackContext';
+import { createStackSizeWarning } from './ui/stackSizeWarning';
+import { StackView } from './ui/stackView';
+import { createTimeSpanControls } from './ui/timeSpanControls';
+import { attachWheelZoom, createZoomControls, createZoomScrollbar } from './ui/zoomControls';
+import { AnalysisClient } from './worker/analysisClient';
+import { WebAudioOutput } from './playback/webAudioOutput';
+import { ModulationPreview } from './playback/modulationPreview';
+import { ModulationPanel } from './ui/modulationPanel';
+import { ModulationClient } from './worker/modulationClient';
+import { createApplyModulation } from './ui/applyModulation';
+import type { Recording } from './audio/recorder';
+import type { ModulationParams } from './modulation/modulate';
+
+/** Wires the page together: Stack header, the Stack of Tracks, shortcuts. */
+export function createApp(root: HTMLElement): void {
+  const store = new StackSettingsStore();
+  const client = new AnalysisClient();
+  const stack = new Stack();
+  const output = new WebAudioOutput();
+  // Open the audio device while the page is idle, not on the first Play or Preview.
+  if ('requestIdleCallback' in window) window.requestIdleCallback(() => output.prepare());
+  else setTimeout(() => output.prepare(), 0);
+  const modulation = new ModulationClient();
+  const confirm = (question: string) => window.confirm(question);
+  // The F0 contour uses PSOLA's own F0 tracker and its per-Recording cache (SPEC §10).
+  const stackView = new StackView(
+    stack, () => store.settings, output,
+    (recording, f0ShiftCents) => modulation.analyze(recording, f0ShiftCents).then((a) => a.pitch),
+    confirm,
+  );
+  // Analyze a stored Recording in the worker (imports, Derived Tracks and settings redraws).
+  const analyze: AnalyzeRecording = (recording, analysis) => {
+    const job = client.start(recording.sampleRate, analysis);
+    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
+    return job.finish();
+  };
+  const status = document.createElement('span');
+  status.className = 'status';
+  status.setAttribute('role', 'status');
+  const context: StackContext = {
+    stack,
+    stackView,
+    analyze,
+    settings: () => store.settings,
+    status: (message) => { status.textContent = message; },
+    confirm,
+  };
+  const modulate = (recording: Recording, params: ModulationParams) => modulation.modulate(recording, params);
+  const modulationPanel = new ModulationPanel(
+    stack,
+    new ModulationPreview(output, modulate),
+    () => stackView.stopPlayback(),
+    createApplyModulation({ ...context, modulate }),
+  );
+
+  root.innerHTML = '';
+  const header = document.createElement('header');
+  header.className = 'stack-header';
+  // A new Track widens a fitted Time Span (SPEC §3).
+  const recordControl = new RecordControl({ ...context, client, recorded: (recording) => holdNewTrack(store, recording) });
+  const importControl = new ImportControl({ ...context, imported: (recording) => holdNewTrack(store, recording) });
+  const exportStack = createExportStackButton(stack, stackView, context.status);
+  header.append(
+    ...recordControl.elements,
+    createPlayStackControl(stack, stackView.stackPlayback),
+    ...importControl.elements,
+    ...createSettingsControls(store),
+    createFrequencyAxisControls(store),
+    createF0ContourToggle(store),
+    createTimeSpanControls(store, stack),
+    createZoomControls(stackView),
+    exportStack,
+    ...createStackFileControls({ ...context, store }),
+    status,
+  );
+  root.append(header, createStackSizeWarning(stack), modulationPanel.element, stackView.element, createZoomScrollbar(stackView.zoom));
+  attachWheelZoom(stackView.element, stackView.zoom);
+  store.subscribe(({ settings }) => stackView.zoom.setTimeSpan(settings.timeSpanS)); // zoom stays inside the Time Span
+  warnBeforeClose(window, () => stack.tracks.length);
+
+  // Stack settings are locked while any Track records (SPEC §2). A fitted
+  // Time Span first widens to the recording limit so live drawing stays on the axis.
+  stack.subscribe((e) => {
+    if (e.type !== 'recording-changed') return;
+    if (e.recordingId !== null) holdRecording(store);
+    store.setLocked(e.recordingId !== null);
+  });
+
+  // A settings change redraws every Track (re-analyzing stored audio if needed).
+  const redraw = createStackRedraw(analyze);
+  store.subscribe((change) => {
+    redraw(change, stackView.redrawableTracks()).catch((err) => {
+      context.status(`Redraw failed: ${(err as Error).message}`);
+    });
+  });
+
+  attachShortcuts(document, {
+    isRecording: () => recordControl.isRecording,
+    recordNewTrack: () => recordControl.toggle(),
+    stopRecording: () => recordControl.stop(),
+    stopPlayback: () => { stackView.stopPlayback(); modulationPanel.stop(); },
+    playPauseSelected: () => {
+      const selected = stack.selectedTrack;
+      if (selected) stackView.playback(selected.id)?.toggle();
+    },
+    playStack: () => stackView.stackPlayback.toggle(),
+  });
+}

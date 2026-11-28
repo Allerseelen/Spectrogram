@@ -1,0 +1,219 @@
+:root {
+  --bg: #ffffff;
+  --fg: #111111;
+  --muted: #555555;
+  --accent: #1f5fbf;
+  --danger: #c0262d;
+  --track-height: 300px;
+  font-family: system-ui, sans-serif;
+  font-size: 18px; /* projector-readable */
+  color: var(--fg);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; }
+
+#app {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 16px 24px;
+}
+
+.stack-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+button {
+  font: inherit;
+  padding: 8px 20px;
+  border-radius: 6px;
+  border: 2px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  min-width: 7em;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+.record-button.recording { background: var(--danger); border-color: var(--danger); }
+
+.analysis-mode { font-weight: 600; }
+.status { color: var(--muted); }
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.track {
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  padding: 8px;
+  flex: none; /* fixed minimum height: the page scrolls instead of squeezing Tracks */
+}
+.track.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.track.recording { border-color: var(--danger); }
+.track-name { font-weight: 600; margin-bottom: 4px; min-height: 1.6em; }
+.track-name-text { cursor: text; padding: 2px 4px; border-radius: 4px; }
+.track-name-text:hover { background: #eef2f9; }
+.track-name-input {
+  font: inherit;
+  font-weight: 600;
+  padding: 1px 4px;
+  min-width: 16em;
+}
+.track-canvas {
+  display: block;
+  width: 100%;
+  height: var(--track-height);
+  min-height: var(--track-height);
+}
+
+/* Playback (SPEC §6) */
+.track { --playhead: #00e5ff; }
+.transport { display: flex; gap: 8px; margin-bottom: 6px; }
+.track-plot { position: relative; }
+.track-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Measurement readout and crosshair (SPEC §7): drawn over the overlay, never takes the pointer. */
+.track-hover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.stack-settings { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.setting select, .custom-window { font: inherit; padding: 4px 6px; }
+.custom-window { width: 5em; }
+.custom-window-group { display: inline-flex; align-items: center; gap: 4px; }
+.custom-window-group[hidden] { display: none; }
+
+.stack-header { flex-wrap: wrap; }
+.frequency-range { display: inline-flex; align-items: center; gap: 4px; }
+.frequency-input { font: inherit; padding: 4px 6px; width: 5.5em; }
+.preset-button { min-width: 0; padding: 4px 12px; }
+
+/* Track management (SPEC §1): grip, X button, drop marker, size warning */
+.track-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.track-bar .track-name { flex: 1; margin-bottom: 0; }
+.track-grip, .track-delete {
+  min-width: 0;
+  padding: 0 10px;
+  line-height: 1.6;
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+}
+.track-grip { cursor: grab; touch-action: none; font-size: 1.2em; }
+.track-grip:active { cursor: grabbing; }
+.track-delete { font-size: 1.5em; line-height: 1; padding: 2px 10px; }
+.track-delete:hover:not(:disabled) { color: #fff; background: var(--danger); border-color: var(--danger); }
+.track-grip:hover { color: var(--fg); border-color: #ccc; }
+.track.dragging { opacity: 0.6; }
+.track.drop-before { box-shadow: 0 -8px 0 -2px var(--accent); }
+.track.drop-after { box-shadow: 0 8px 0 -2px var(--accent); }
+.stack-warning {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 2px solid #b26a00;
+  border-radius: 6px;
+  background: #fff4e0;
+  color: #5c3700;
+  font-weight: 600;
+}
+
+/* Zoom (SPEC §4) */
+.zoom-controls { display: inline-flex; align-items: center; gap: 6px; }
+.zoom-button { min-width: 0; padding: 4px 12px; }
+.zoom-scrollbar {
+  position: sticky; /* stays at the bottom of the window while a tall Stack scrolls */
+  bottom: 0;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  background: var(--bg);
+  padding-top: 4px;
+}
+.zoom-scrollbar[hidden] { display: none; }
+.zoom-scrollbar-content { height: 1px; }
+
+/* Recording polish (SPEC §2) */
+.level-meter { display: inline-flex; align-items: center; gap: 8px; }
+.level-meter[hidden] { display: none; }
+.level-meter-track {
+  width: 160px;
+  height: 16px;
+  border: 2px solid var(--fg);
+  border-radius: 4px;
+  background: #e8e8e8;
+  overflow: hidden;
+}
+.level-meter-bar { height: 100%; width: 0; background: #2e9e4f; }
+.level-meter.clipping .level-meter-bar { background: var(--danger); }
+.level-meter-clip {
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--muted);
+  border: 2px solid currentColor;
+}
+.level-meter-clip.active { color: #fff; background: var(--danger); border-color: var(--danger); }
+
+/* Modulation panel (SPEC §9) */
+.modulation-panel {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.modulation-panel[hidden] { display: none; }
+.modulation-title { font-size: 1em; margin: 0; }
+.modulation-slider { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+.slider-track { position: relative; display: inline-block; width: 28em; max-width: 60vw; padding-bottom: 1.2em; }
+.slider-track input { position: relative; width: 100%; margin: 0; background: transparent; }
+.slider-zone {
+  position: absolute;
+  top: 0;
+  height: 1.4em;
+  background: rgba(31, 95, 191, 0.18);
+  border-left: 2px solid var(--accent);
+  border-right: 2px solid var(--accent);
+}
+.slider-scale {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7em;
+  font-weight: 400;
+  color: var(--muted);
+}
+.modulation-value { min-width: 4.5em; font-variant-numeric: tabular-nums; }
+.modulation-message { color: var(--danger); }

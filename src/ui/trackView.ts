@@ -1,0 +1,195 @@
+import { prepareHiDpiCanvas } from './hiDpiCanvas';
+import type { Spectrogram } from '../dsp/spectrogram';
+import type { F0Contour } from '../modulation/pitch';
+import { f0ContourPaths } from '../render/f0Contour';
+import { colorAt } from '../render/colormap';
+import { frequencyAxisTitle, frequencyTicks, type FrequencyAxis } from '../render/frequencyAxis';
+import { DYNAMIC_RANGE_DB, renderSpectrogramImage } from '../render/spectrogramImage';
+import { TIME_AXIS_TITLE, timeTicks } from '../render/timeAxis';
+import type { StackSettings } from '../stack/stackSettings';
+import { timeToX, type PlotRect, type TimeView } from '../render/plotGeometry';
+import { plotRect } from './plotLayout';
+
+const FONT_PX = 15;
+
+/**
+ * One Track on screen: a canvas showing a Spectrogram with Hz and seconds
+ * axes. Drawing only; recording and analysis happen elsewhere.
+ */
+export class TrackView {
+  readonly element: HTMLElement;
+  /** Holds the Track name; the Stack view puts its inline name editor here. */
+  readonly nameElement: HTMLElement;
+  /** Positioned box holding the Spectrogram canvas; overlays (playhead, Region) go here. */
+  readonly plotArea: HTMLElement;
+  private readonly canvas: HTMLCanvasElement;
+  private spectrogram: Spectrogram | null = null;
+  private pitch: F0Contour | null = null;
+  private settings: StackSettings;
+  private pending = false;
+
+  /** `view` reads the Stack-wide zoom (see stack/timeZoom.ts); without it the whole Time Span shows. */
+  constructor(name: string, settings: StackSettings, private readonly view?: () => TimeView) {
+    this.settings = settings;
+    this.element = document.createElement('section');
+    this.element.className = 'track';
+    this.nameElement = document.createElement('div');
+    this.nameElement.className = 'track-name';
+    this.nameElement.textContent = name;
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'track-canvas';
+    this.plotArea = document.createElement('div');
+    this.plotArea.className = 'track-plot';
+    this.plotArea.append(this.canvas);
+    this.element.append(this.nameElement, this.plotArea);
+    new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
+  }
+
+  /** The Spectrogram currently shown, if any. */
+  get currentSpectrogram(): Spectrogram | null {
+    return this.spectrogram;
+  }
+
+  setSpectrogram(spec: Spectrogram | null): void {
+    this.spectrogram = spec;
+    this.requestDraw();
+  }
+
+  /** The F0 contour to draw over the Spectrogram (SPEC §10); null draws none. */
+  setPitch(pitch: F0Contour | null): void {
+    if (pitch === this.pitch) return;
+    this.pitch = pitch;
+    this.requestDraw();
+  }
+
+  setSettings(settings: StackSettings): void {
+    this.settings = settings;
+    this.requestDraw();
+  }
+
+  /** The Spectrogram with its axes as drawn on screen (for Export Stack PNG). */
+  get image(): HTMLCanvasElement {
+    return this.canvas;
+  }
+
+  /** The time shown across the Spectrogram: the Time Span, or less when zoomed. */
+  timeView(): TimeView {
+    return this.view?.() ?? { startS: 0, endS: this.settings.timeSpanS };
+  }
+
+  /** The frequency axis the Spectrogram is drawn on. */
+  frequencyAxis(): FrequencyAxis {
+    return this.settings.frequencyAxis;
+  }
+
+  /** Redraw on the next animation frame (coalesces bursts of new frames). */
+  requestDraw(): void {
+    if (this.pending) return;
+    this.pending = true;
+    requestAnimationFrame(() => {
+      this.pending = false;
+      this.draw();
+    });
+  }
+
+  private draw(): void {
+    const drawing = prepareHiDpiCanvas(this.canvas);
+    if (!drawing) return;
+    const { ctx, cssW, cssH, dpr } = drawing;
+
+    const plot = plotRect(cssW, cssH);
+    const style = getComputedStyle(this.element);
+    const fg = style.getPropertyValue('--fg').trim() || '#000';
+    // Unrecorded time shows the colormap's quietest color (Inferno near-black, Grayscale white).
+    const [r, g, b] = colorAt(this.settings.colormap, 0);
+    const plotBg = `rgb(${r}, ${g}, ${b})`;
+
+    ctx.fillStyle = plotBg;
+    ctx.fillRect(plot.x, plot.y, plot.w, plot.h);
+
+    const { frequencyAxis, colormap } = this.settings;
+    const view = this.timeView();
+    if (this.spectrogram && this.spectrogram.frameCount > 0) {
+      const image = renderSpectrogramImage(this.spectrogram, {
+        width: Math.round(plot.w * dpr),
+        height: Math.round(plot.h * dpr),
+        timeSpanS: view.endS - view.startS,
+        startS: view.startS,
+        frequencyAxis,
+        colormap,
+        dynamicRangeDb: DYNAMIC_RANGE_DB,
+      });
+      const bitmap = new ImageData(image.data as Uint8ClampedArray<ArrayBuffer>, image.width, image.height);
+      // Draw via an offscreen canvas so transparent (unrecorded) columns show the background.
+      const off = new OffscreenCanvas(image.width, image.height);
+      off.getContext('2d')!.putImageData(bitmap, 0, 0);
+      ctx.drawImage(off, plot.x, plot.y, plot.w, plot.h);
+    }
+    if (this.pitch) this.drawContour(ctx, plot, this.pitch);
+
+    ctx.strokeStyle = fg;
+    ctx.fillStyle = fg;
+    ctx.lineWidth = 1;
+    ctx.font = `${FONT_PX}px system-ui, sans-serif`;
+    ctx.strokeRect(plot.x + 0.5, plot.y + 0.5, plot.w - 1, plot.h - 1);
+
+    // Frequency axis (left).
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (const tick of frequencyTicks(frequencyAxis, plot.h)) {
+      const y = plot.y + plot.h * (1 - tick.unit);
+      ctx.beginPath();
+      ctx.moveTo(plot.x - 6, Math.round(y) + 0.5);
+      ctx.lineTo(plot.x, Math.round(y) + 0.5);
+      ctx.stroke();
+      ctx.fillText(tick.label, plot.x - 9, y);
+    }
+    ctx.save();
+    ctx.translate(14, plot.y + plot.h / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(frequencyAxisTitle(frequencyAxis), 0, 0);
+    ctx.restore();
+
+    // Time axis (bottom).
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (const tick of timeTicks(view)) {
+      const x = timeToX(tick.value, view, plot);
+      ctx.beginPath();
+      ctx.moveTo(Math.round(x) + 0.5, plot.y + plot.h);
+      ctx.lineTo(Math.round(x) + 0.5, plot.y + plot.h + 6);
+      ctx.stroke();
+      ctx.fillText(tick.label, x, plot.y + plot.h + 8);
+    }
+    ctx.fillText(TIME_AXIS_TITLE, plot.x + plot.w / 2, plot.y + plot.h + 8 + FONT_PX + 6);
+  }
+
+  /** The F0 contour: cyan with a dark edge so it reads on Inferno and Grayscale, under the playhead and hover lines. */
+  private drawContour(ctx: CanvasRenderingContext2D, plot: PlotRect, pitch: F0Contour): void {
+    const view = this.timeView();
+    const paths = f0ContourPaths(pitch, plot, view, this.settings.frequencyAxis);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    ctx.beginPath();
+    for (const path of paths) {
+      const [first] = path;
+      ctx.moveTo(first.x, first.y);
+      // A lone voiced frame gets a short tick so it still shows.
+      if (path.length === 1) ctx.lineTo(first.x + 1, first.y);
+      for (const p of path.slice(1)) ctx.lineTo(p.x, p.y);
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#3df2ff';
+    ctx.stroke();
+    ctx.restore();
+  }
+}
