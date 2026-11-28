@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { Recording } from '../audio/recorder';
-import type { ModulationParams } from '../modulation/modulate';
 import { GRAYSCALE } from '../render/colormap';
 import { DEFAULT_STACK_SETTINGS, type StackSettings } from './stackSettings';
 import { Stack } from './stack';
@@ -62,7 +61,7 @@ describe('Stack file: Derived Tracks', () => {
         {
           name: 'vowel a (F0 +400¢, ×1.15)',
           recording: recording(16000, [0.5, 0.6, 0.7]),
-          derivation: { original, originalName: 'vowel a', params: { f0ShiftCents: 400, formantScale: 1.15 } as ModulationParams },
+          derivation: { original, originalName: 'vowel a', params: { f0ShiftCents: 400, formantScale: 1.15 } },
         },
         {
           name: 'my low one',
@@ -228,6 +227,6 @@ describe('Stack file: files that cannot be loaded', () => {
     const loaded = parseStackFile(fileWithHeader(JSON.stringify(header), 12));
 
     expect(loaded.settings.showF0Contour).toBe(DEFAULT_STACK_SETTINGS.showF0Contour);
-    expect(loaded.tracks[1].derivation?.params.f0ShiftCents).toBe(0);
+    expect(loaded.tracks[1].derivation?.params).toEqual({ f0ShiftCents: 0, formantScale: 1 });
   });
 });

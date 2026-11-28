@@ -3,7 +3,7 @@ import {
   MAX_WINDOW_LENGTH_MS, MIN_WINDOW_LENGTH_MS, type AnalysisMode, type AnalysisSettings,
 } from '../dsp/analysisSettings';
 import type { ModulationParams } from '../modulation/modulate';
-import { F0_SHIFT } from '../modulation/sliders';
+import { F0_SHIFT, FORMANT_SCALE } from '../modulation/sliders';
 import { GRAYSCALE, INFERNO, type Colormap } from '../render/colormap';
 import { MIN_FREQUENCY_HZ, type FrequencyAxis } from '../render/frequencyAxis';
 import { FREQUENCY_SCALES } from '../render/frequencyScales';
@@ -201,7 +201,7 @@ export function parseStackFile(buffer: ArrayBuffer): StackSnapshot {
 }
 
 /** Modulation parameters a file may leave out, e.g. one saved before a slider existed. */
-const MODULATION_DEFAULTS: ModulationParams = { f0ShiftCents: F0_SHIFT.default };
+const MODULATION_DEFAULTS: Required<ModulationParams> = { f0ShiftCents: F0_SHIFT.default, formantScale: FORMANT_SCALE.default };
 
 /** The saved parameters object as a whole (so fields added later round-trip), over the defaults. */
 function loadParams(saved: unknown): ModulationParams {
