@@ -1,11 +1,16 @@
 import { Stack } from './stack/stack';
-import { createStackRedraw } from './stack/redraw';
+import { createStackRedraw, type AnalyzeRecording } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
+import { warnBeforeClose } from './ui/closeWarning';
+import { ImportControl } from './ui/importControl';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
+import { createExportStackButton } from './ui/exportStackButton';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
+import { createPlayStackControl } from './ui/playStackControl';
 import { createSettingsControls } from './ui/settingsControls';
 import { StackView } from './ui/stackView';
+import { createTimeSpanControls } from './ui/timeSpanControls';
 import { AnalysisClient } from './worker/analysisClient';
 import { WebAudioOutput } from './playback/webAudioOutput';
 import { ModulationPreview } from './playback/modulationPreview';
@@ -39,8 +44,28 @@ export function createApp(root: HTMLElement): void {
     settings: () => store.settings,
     status: (message) => { status.textContent = message; },
   });
-  header.append(recordControl.button, ...createSettingsControls(store), createFrequencyAxisControls(store), status);
+  // Analyse a stored Recording in the worker (imports and settings redraws).
+  const analyze: AnalyzeRecording = (recording, analysis) => {
+    const job = client.start(recording.sampleRate, analysis);
+    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
+    return job.finish();
+  };
+  const importControl = new ImportControl({
+    stack, stackView, analyze, settings: () => store.settings, status: (message) => { status.textContent = message; },
+  });
+  const exportStack = createExportStackButton(stack, stackView, (message) => { status.textContent = message; });
+  header.append(
+    ...recordControl.elements,
+    createPlayStackControl(stack, stackView.stackPlayback),
+    ...importControl.elements,
+    ...createSettingsControls(store),
+    createFrequencyAxisControls(store),
+    createTimeSpanControls(store, stack),
+    exportStack,
+    status,
+  );
   root.append(header, modulationPanel.element, stackView.element);
+  warnBeforeClose(window, () => stack.tracks.length);
 
   // Stack settings are locked while any Track records (SPEC §2).
   stack.subscribe((e) => {
@@ -48,11 +73,7 @@ export function createApp(root: HTMLElement): void {
   });
 
   // A settings change redraws every Track (re-analysing stored audio if needed).
-  const redraw = createStackRedraw((recording, analysis) => {
-    const job = client.start(recording.sampleRate, analysis);
-    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
-    return job.finish();
-  });
+  const redraw = createStackRedraw(analyze);
   store.subscribe((change) => {
     redraw(change, stackView.redrawableTracks()).catch((err) => {
       status.textContent = `Redraw failed: ${(err as Error).message}`;
@@ -72,6 +93,9 @@ export function createApp(root: HTMLElement): void {
       event.preventDefault(); // no page scroll, no click on a focused button
       const selected = stack.selectedTrack;
       if (selected && !recordControl.isRecording) stackView.playback(selected.id)?.toggle();
+    } else if (action === 'play-stack') {
+      event.preventDefault();
+      if (!recordControl.isRecording) stackView.stackPlayback.toggle();
     }
   });
 }

@@ -71,6 +71,42 @@ describe('Stack: recording a new Track', () => {
   });
 });
 
+describe('Stack: adding a Track with a finished Recording (import)', () => {
+  it('appends it at the bottom with its name and Recording, and selects it', () => {
+    const stack = new Stack();
+    stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    const recording = fakeRecording(2);
+    const events: StackEvent[] = [];
+    stack.subscribe((e) => events.push(e));
+
+    const track = stack.addTrack('vowel a', recording);
+
+    expect(stack.tracks.map((t) => t.name)).toEqual(['Track 1', 'vowel a']);
+    expect(stack.track(track.id)?.recording).toBe(recording);
+    expect(stack.selectedTrack?.id).toBe(track.id);
+    expect(stack.recordingTrack).toBeNull();
+    expect(events).toEqual([
+      { type: 'track-added', track, index: 1 },
+      { type: 'selection-changed', selectedId: track.id },
+    ]);
+  });
+
+  it('falls back to "Track N" for a blank name', () => {
+    const stack = new Stack();
+    expect(stack.addTrack('  ', fakeRecording(1)).name).toBe('Track 1');
+    expect(stack.addTrack(' vowel i ', fakeRecording(1)).name).toBe('vowel i');
+  });
+
+  it('can be added while another Track records, without ending that recording', () => {
+    const stack = new Stack();
+    const recordingTrack = stack.startRecordingNewTrack();
+    stack.addTrack('stimulus', fakeRecording(1));
+    expect(stack.recordingTrack?.id).toBe(recordingTrack.id);
+    expect(stack.tracks.map((t) => t.name)).toEqual(['Track 1', 'stimulus']);
+  });
+});
+
 describe('Stack: Selected Track', () => {
   function stackWithTracks(n: number): Stack {
     const stack = new Stack();
@@ -213,6 +249,64 @@ describe('Stack: events', () => {
     unsubscribe();
     stack.startRecordingNewTrack();
     expect(events).toEqual([]);
+  });
+});
+
+describe('Stack: re-recording a Track', () => {
+  it('marks an existing Track as recording, keeps its name and place, and selects it', () => {
+    const stack = new Stack();
+    const first = stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    stack.rename(first.id, 'vowel a');
+    stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(2));
+
+    const track = stack.startReRecording(first.id);
+
+    expect(stack.tracks.map((t) => t.name)).toEqual(['vowel a', 'Track 1']);
+    expect(track).toEqual({ id: first.id, name: 'vowel a', recording: null });
+    expect(stack.recordingTrack?.id).toBe(first.id);
+    expect(stack.selectedTrack?.id).toBe(first.id);
+  });
+
+  it('replaces the old Recording with the new one when recording finishes', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    stack.startReRecording(track.id);
+    const replacement = fakeRecording(3);
+    stack.finishRecording(replacement);
+
+    expect(stack.track(track.id)?.recording).toBe(replacement);
+    expect(stack.tracks).toHaveLength(1);
+    expect(stack.recordingTrack).toBeNull();
+  });
+
+  it('keeps the Track and its old Recording when the re-recording is abandoned (e.g. mic denied)', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    const original = fakeRecording(1);
+    stack.finishRecording(original);
+    stack.startReRecording(track.id);
+    const events: StackEvent[] = [];
+    stack.subscribe((e) => events.push(e));
+    stack.abandonRecording();
+
+    expect(stack.tracks).toEqual([{ id: track.id, name: 'Track 1', recording: original }]);
+    expect(stack.selectedTrack?.id).toBe(track.id);
+    expect(events).toEqual([
+      { type: 'track-changed', track: { id: track.id, name: 'Track 1', recording: original } },
+      { type: 'recording-changed', recordingId: null },
+    ]);
+  });
+
+  it('re-records only when no Track is recording, and only existing Tracks', () => {
+    const stack = new Stack();
+    const track = stack.startRecordingNewTrack();
+    expect(() => stack.startReRecording(track.id)).toThrow();
+    stack.finishRecording(fakeRecording(1));
+    expect(() => stack.startReRecording(999)).toThrow();
+    expect(stack.recordingTrack).toBeNull();
   });
 });
 
