@@ -6,13 +6,11 @@ import type { Recording } from '../audio/recorder';
 import type { AudioOutput } from '../playback/audioOutput';
 import { StackPlayback } from '../playback/stackPlayback';
 import { TrackPlayback } from '../playback/trackPlayback';
-import { deleteTrackPrompt } from '../stack/trackManagement';
-import { derivedTrackCount } from '../stack/derivedTrack';
 import type { Region } from '../playback/region';
 import { TimeZoom } from '../stack/timeZoom';
 import { TrackContour, type MeasureF0 } from '../stack/trackContour';
-import { exportTrackWav, type TrackImage } from './stackExport';
-import { TrackNameField } from './trackNameField';
+import type { TrackImage } from './stackExport';
+import { TrackControls } from './trackControls';
 import { TrackHoverView } from './trackHoverView';
 import { TrackPlaybackView } from './trackPlaybackView';
 import { TrackReorder } from './trackReorder';
@@ -21,11 +19,10 @@ import { TrackView } from './trackView';
 interface TrackEntry {
   readonly id: TrackId;
   readonly view: TrackView;
-  readonly name: TrackNameField;
+  /** Grip, name field, delete and Export WAV buttons. */
+  readonly controls: TrackControls;
   readonly playback: TrackPlayback;
   readonly playbackView: TrackPlaybackView;
-  readonly deleteButton: HTMLButtonElement;
-  readonly exportButton: HTMLButtonElement;
   readonly hover: TrackHoverView;
   /** The Track's F0 contour, measured from its own Recording (SPEC §10). */
   readonly contour: TrackContour;
@@ -111,7 +108,7 @@ export class StackView {
 
   /** Focus a Track's name field with the name selected (after recording stops). */
   editName(id: TrackId): void {
-    this.entries.get(id)?.name.edit();
+    this.entries.get(id)?.controls.editName();
   }
 
   /** Every Track's name and Spectrogram with axes, top to bottom (Export Stack PNG). */
@@ -151,11 +148,11 @@ export class StackView {
       case 'track-changed': {
         const entry = this.entries.get(e.track.id);
         if (!entry) break;
-        entry.name.setName(e.track.name);
+        entry.controls.setName(e.track.name);
         if (entry.recording !== e.track.recording) {
           entry.recording = e.track.recording;
           entry.playback.setRecording(e.track.recording);
-          entry.exportButton.disabled = e.track.recording === null;
+          entry.controls.setHasRecording(e.track.recording !== null);
           this.updateContour(entry);
         }
         break;
@@ -187,13 +184,6 @@ export class StackView {
 
   private add(id: TrackId, name: string, index: number): void {
     const view = new TrackView(name, this.settings(), () => this.zoom.view);
-    const field = new TrackNameField(name, (value) => this.stack.rename(id, value));
-    view.nameElement.replaceChildren(field.element);
-    const deleteButton = this.createDeleteButton(id);
-    const bar = document.createElement('div');
-    bar.className = 'track-bar';
-    view.nameElement.before(bar);
-    bar.append(this.reorder.createGrip(id), view.nameElement, deleteButton);
     view.element.addEventListener('click', () => this.stack.select(id));
     const recording = this.stack.track(id)?.recording ?? null;
     const playback = new TrackPlayback(this.output);
@@ -205,12 +195,11 @@ export class StackView {
       for (const other of this.entries.values()) if (other.playback !== playback) other.playback.pause();
     });
     const playbackView = new TrackPlaybackView(playback, view);
-    const exportButton = this.createExportButton(id, recording === null);
-    playbackView.controls.append(exportButton);
+    const controls = new TrackControls(this.stack, id, name, view, playbackView.controls, this.reorder, this.confirm);
     // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
     const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
     const contour = new TrackContour(this.measureF0, () => view.setPitch(contour.pitch));
-    const entry: TrackEntry = { id, view, name: field, playback, playbackView, deleteButton, exportButton, hover, contour, recording };
+    const entry: TrackEntry = { id, view, controls, playback, playbackView, hover, contour, recording };
     this.entries.set(id, entry);
     this.updateContour(entry);
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
@@ -221,24 +210,6 @@ export class StackView {
   private updateContour(entry: TrackEntry, shown = this.settings().showF0Contour): void {
     entry.contour.update(entry.recording, shown, this.stack.track(entry.id)?.derivation?.params.f0ShiftCents ?? 0);
     entry.view.setPitch(entry.contour.pitch);
-  }
-
-  /** The X button that deletes this Track, after confirmation (SPEC §1). */
-  private createDeleteButton(id: TrackId): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'track-delete';
-    button.textContent = '×';
-    button.title = 'Delete this Track';
-    button.setAttribute('aria-label', 'Delete Track');
-    button.addEventListener('click', (e) => {
-      e.stopPropagation(); // deleting a Track does not select it
-      const track = this.stack.track(id);
-      if (!track) return;
-      const prompt = deleteTrackPrompt({ name: track.name, derivedCount: derivedTrackCount(this.stack.tracks, track) });
-      if (this.confirm(prompt)) this.stack.remove(id);
-    });
-    return button;
   }
 
   private notifyRegionChange(): void {
@@ -257,24 +228,10 @@ export class StackView {
     }
   }
 
-  /** Export Track (SPEC §8): saves the Track's Recording as WAV. */
-  private createExportButton(id: TrackId, disabled: boolean): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'export-track';
-    button.textContent = 'Export WAV';
-    button.disabled = disabled;
-    button.addEventListener('click', () => {
-      const track = this.stack.track(id);
-      if (track?.recording) exportTrackWav(track.name, track.recording);
-    });
-    return button;
-  }
-
   private refreshStates(): void {
     const recordingId = this.stack.recordingTrack?.id ?? null;
-    for (const [id, { view, deleteButton }] of this.entries) {
-      deleteButton.disabled = id === recordingId; // the Stack refuses to delete the Track being recorded
+    for (const [id, { view, controls }] of this.entries) {
+      controls.setRecording(id === recordingId);
       const selected = this.stack.isSelected(id);
       view.element.classList.toggle('selected', selected);
       view.element.classList.toggle('recording', id === recordingId);
