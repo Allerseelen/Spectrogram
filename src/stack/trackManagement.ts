@@ -1,14 +1,18 @@
 /** What the delete prompt needs to know about a Track. */
 export interface DeletedTrackInfo {
   readonly name: string;
+  /** How many Derived Tracks refer to its Recording (see `derivedTrackCount`). */
+  readonly derivedCount?: number;
 }
 
 /**
- * The confirmation shown before deleting a Track (SPEC §1). Built from parts
- * so phase 2 can append a sentence about the Track's Derived Tracks.
+ * The confirmation shown before deleting a Track (SPEC §1), with a sentence
+ * about its Derived Tracks when it has any.
  */
 export function deleteTrackPrompt(track: DeletedTrackInfo): string {
   const parts = [`Are you sure you want to delete the Track "${track.name}"?`];
+  const n = track.derivedCount ?? 0;
+  if (n > 0) parts.push(`Its ${n} Derived ${n === 1 ? 'Track' : 'Tracks'} will be kept.`);
   return parts.join(' ');
 }
 
