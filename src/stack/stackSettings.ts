@@ -14,6 +14,8 @@ export interface StackSettings {
   readonly analysis: AnalysisSettings;
   readonly frequencyAxis: FrequencyAxis;
   readonly colormap: Colormap;
+  /** Draw the measured F0 contour over every Spectrogram (SPEC §10). Display only: no re-analysis. */
+  readonly showF0Contour: boolean;
 }
 
 export const DEFAULT_TIME_SPAN_S = 10;
@@ -24,4 +26,5 @@ export const DEFAULT_STACK_SETTINGS: StackSettings = {
   analysis: WIDEBAND,
   frequencyAxis: DEFAULT_FREQUENCY_AXIS,
   colormap: INFERNO,
+  showF0Contour: false,
 };
