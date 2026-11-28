@@ -7,6 +7,7 @@ import type { AudioOutput } from '../playback/audioOutput';
 import { TrackPlayback } from '../playback/trackPlayback';
 import { exportTrackWav, type TrackImage } from './stackExport';
 import { TrackNameField } from './trackNameField';
+import { TrackHoverView } from './trackHoverView';
 import { TrackPlaybackView } from './trackPlaybackView';
 import { TrackView } from './trackView';
 
@@ -16,6 +17,7 @@ interface TrackEntry {
   readonly playback: TrackPlayback;
   readonly playbackView: TrackPlaybackView;
   readonly exportButton: HTMLButtonElement;
+  readonly hover: TrackHoverView;
   /** The Recording `playback` holds, to spot when the Track's Recording changes. */
   recording: Recording | null;
 }
@@ -78,10 +80,10 @@ export class StackView {
     return stack.tracks.flatMap((track) => {
       const entry = this.entries.get(track.id);
       if (!entry) return [];
-      const { view, playbackView } = entry;
+      const { view, playbackView, hover } = entry;
       return [{
         get recording() { return stack.track(track.id)?.recording ?? null; },
-        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); },
+        setSettings: (s: StackSettings) => { view.setSettings(s); playbackView.refresh(); hover.refresh(); },
         setSpectrogram: (spec: Spectrogram | null) => view.setSpectrogram(spec),
       }];
     });
@@ -135,9 +137,15 @@ export class StackView {
     const playbackView = new TrackPlaybackView(playback, view);
     const exportButton = this.createExportButton(id, recording === null);
     playbackView.controls.append(exportButton);
-    this.entries.set(id, { view, name: field, playback, playbackView, exportButton, recording });
+    // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
+    const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
+    this.entries.set(id, { view, name: field, playback, playbackView, exportButton, hover, recording });
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
     this.refreshStates();
+  }
+
+  private setCrosshair(timeS: number | null): void {
+    for (const { hover } of this.entries.values()) hover.setCrosshair(timeS);
   }
 
   /** Export Track (SPEC §8): saves the Track's Recording as WAV. */
