@@ -66,7 +66,12 @@ export function createApp(root: HTMLElement): void {
     status: (message) => { status.textContent = message; },
   });
   const importControl = new ImportControl({
-    stack, stackView, analyze, settings: () => store.settings, status: (message) => { status.textContent = message; },
+    stack,
+    stackView,
+    analyze,
+    settings: () => store.settings,
+    imported: (recording) => holdNewTrack(store, recording), // a new Track widens a fitted Time Span (SPEC §3)
+    status: (message) => { status.textContent = message; },
   });
   const exportStack = createExportStackButton(stack, stackView, (message) => { status.textContent = message; });
   header.append(

@@ -1,5 +1,6 @@
 import { decodeWithBrowser } from '../audio/browserDecoder';
 import { ImportError, importAudioFile } from '../audio/importAudio';
+import type { Recording } from '../audio/recorder';
 import type { AnalyzeRecording } from '../stack/redraw';
 import { sameValue } from '../stack/settingsStore';
 import type { Stack } from '../stack/stack';
@@ -21,6 +22,8 @@ export class ImportControl {
       stackView: StackView;
       analyze: AnalyzeRecording;
       settings: () => StackSettings;
+      /** Called with each imported Recording once its Track is in the Stack. */
+      imported: (recording: Recording) => void;
       status: (message: string) => void;
     },
   ) {
@@ -48,7 +51,7 @@ export class ImportControl {
   }
 
   private async importFile(file: File): Promise<void> {
-    const { stack, stackView, analyze, settings, status } = this.options;
+    const { stack, stackView, analyze, settings, imported: onImported, status } = this.options;
     status(`Importing "${file.name}"…`);
     let imported;
     try {
@@ -59,6 +62,7 @@ export class ImportControl {
     }
     const { recording } = imported;
     const track = stack.addTrack(imported.name, recording);
+    onImported(recording);
     const seconds = (recording.samples.length / recording.sampleRate).toFixed(2);
     status(imported.truncatedFromS === null
       ? `Imported "${file.name}": ${seconds} s at ${recording.sampleRate} Hz`
