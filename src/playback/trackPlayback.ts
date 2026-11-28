@@ -104,7 +104,10 @@ export class TrackPlayback {
     return () => this.changeListeners.delete(listener);
   }
 
-  /** Called when playback reaches its end on its own (not on Pause or Stop). */
+  /**
+   * Called when playback reaches its end on its own (not on Pause or Stop),
+   * with the state already 'stopped' and before the change listeners run.
+   */
   onEnded(listener: () => void): () => void {
     this.endedListeners.add(listener);
     return () => this.endedListeners.delete(listener);
@@ -118,8 +121,10 @@ export class TrackPlayback {
       if (this.sound !== sound) return; // a sound we already stopped
       this.sound = null;
       this.positionS = this.span().startS;
-      this.setState('stopped', true);
+      this._state = 'stopped';
+      // Ended listeners run first, so a change listener seeing 'stopped' can tell Stop from a natural end.
       for (const listener of this.endedListeners) listener();
+      this.notify();
     });
     this.sound = sound;
     this.setState('playing', true);
