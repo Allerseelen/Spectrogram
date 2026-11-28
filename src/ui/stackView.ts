@@ -4,6 +4,7 @@ import type { Stack, StackEvent, TrackId } from '../stack/stack';
 import type { StackSettings } from '../stack/stackSettings';
 import type { Recording } from '../audio/recorder';
 import type { AudioOutput } from '../playback/audioOutput';
+import { StackPlayback } from '../playback/stackPlayback';
 import { TrackPlayback } from '../playback/trackPlayback';
 import { exportTrackWav, type TrackImage } from './stackExport';
 import { TrackNameField } from './trackNameField';
@@ -29,6 +30,8 @@ interface TrackEntry {
  */
 export class StackView {
   readonly element: HTMLElement;
+  /** Play Stack: every Track top to bottom (SPEC §6). */
+  readonly stackPlayback: StackPlayback;
   private readonly entries = new Map<TrackId, TrackEntry>();
 
   /**
@@ -42,6 +45,10 @@ export class StackView {
   ) {
     this.element = document.createElement('div');
     this.element.className = 'stack';
+    this.stackPlayback = new StackPlayback(() =>
+      stack.tracks.flatMap((track) => this.entries.get(track.id)?.playback ?? []),
+    );
+    this.stackPlayback.onChange(() => this.showStackPlaybackTrack());
     for (const [index, track] of stack.tracks.entries()) this.add(track.id, track.name, index);
     stack.subscribe((e) => this.onEvent(e));
   }
@@ -56,8 +63,9 @@ export class StackView {
     return this.entries.get(id)?.playback ?? null;
   }
 
-  /** Stop every Track's playback (Esc). */
+  /** Stop Play Stack and every Track's playback (Esc). */
   stopPlayback(): void {
+    this.stackPlayback.stop();
     for (const { playback } of this.entries.values()) playback.stop();
   }
 
@@ -146,6 +154,14 @@ export class StackView {
 
   private setCrosshair(timeS: number | null): void {
     for (const { hover } of this.entries.values()) hover.setCrosshair(timeS);
+  }
+
+  /** Keep the Track Play Stack is playing in view. */
+  private showStackPlaybackTrack(): void {
+    const current = this.stackPlayback.current;
+    for (const { view, playback } of this.entries.values()) {
+      if (playback === current) view.element.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   /** Export Track (SPEC §8): saves the Track's Recording as WAV. */

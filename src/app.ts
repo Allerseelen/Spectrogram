@@ -7,6 +7,7 @@ import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { createExportStackButton } from './ui/exportStackButton';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
+import { createPlayStackControl } from './ui/playStackControl';
 import { createSettingsControls } from './ui/settingsControls';
 import { StackView } from './ui/stackView';
 import { createTimeSpanControls } from './ui/timeSpanControls';
@@ -45,6 +46,7 @@ export function createApp(root: HTMLElement): void {
   const exportStack = createExportStackButton(stack, stackView, (message) => { status.textContent = message; });
   header.append(
     ...recordControl.elements,
+    createPlayStackControl(stack, stackView.stackPlayback),
     ...importControl.elements,
     ...createSettingsControls(store),
     createFrequencyAxisControls(store),
@@ -81,6 +83,9 @@ export function createApp(root: HTMLElement): void {
       event.preventDefault(); // no page scroll, no click on a focused button
       const selected = stack.selectedTrack;
       if (selected && !recordControl.isRecording) stackView.playback(selected.id)?.toggle();
+    } else if (action === 'play-stack') {
+      event.preventDefault();
+      if (!recordControl.isRecording) stackView.stackPlayback.toggle();
     }
   });
 }

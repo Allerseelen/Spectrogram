@@ -34,9 +34,13 @@ describe('shortcutAction', () => {
     expect(shortcutAction(press(' '))).toBe('play-pause-selected');
   });
 
-  it('leaves Shift+Space (Play Stack) and held Space alone', () => {
-    expect(shortcutAction(press(' ', { shiftKey: true }))).toBeNull();
+  it('maps Shift+Space to Play Stack', () => {
+    expect(shortcutAction(press(' ', { shiftKey: true }))).toBe('play-stack');
+  });
+
+  it('leaves held Space and Space in a text field alone', () => {
     expect(shortcutAction(press(' ', { repeat: true }))).toBeNull();
+    expect(shortcutAction(press(' ', { shiftKey: true, repeat: true }))).toBeNull();
     expect(shortcutAction(press(' ', { inTextField: true }))).toBeNull();
   });
 
