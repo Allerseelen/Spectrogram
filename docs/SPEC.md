@@ -48,7 +48,7 @@ Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md). Decisions with l
 ### 2. Recording
 
 - **Record new Track** button (shortcut **R**) appends a new Track at the bottom of the Stack and starts recording immediately.
-- Recording stops automatically when it reaches the **Time Span**, or earlier when the user presses Stop (or **Esc**).
+- Recording stops automatically when it reaches the recording limit (see §3), or earlier when the user presses Stop (or **Esc**).
 - No pause during recording.
 - The Spectrogram draws left to right on a fixed time axis while recording. It does not scroll.
 - When recording stops, the Track's name field is focused with default text "Track N" selected (N = next unused number). Typing replaces it; Enter keeps it.
@@ -65,7 +65,8 @@ Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md). Decisions with l
 - All Tracks share one time axis. Every Track starts at t = 0 at the left edge. 1 s is the same width in every Track. Shorter Tracks end early.
 - **Time Span** options: 10, 15, 30, 60 s. Default: 10 s.
 - **Fit to signal** sets the Time Span to the duration of the longest Track.
-- The Time Span is also the maximum length of a new Recording.
+- The last chosen Time Span preset (10, 15, 30 or 60 s) is the maximum length of a new Recording. Fit to signal does not change it.
+- If a new Track is longer than a fitted Time Span, the Time Span widens to fit it.
 
 ### 4. Zoom
 

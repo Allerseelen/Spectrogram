@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Recording } from '../audio/recorder';
 import { DEFAULT_STACK_SETTINGS } from './stackSettings';
-import { fitTimeSpanToSignal, timeSpanChoices } from './timeSpan';
+import { StackSettingsStore } from './settingsStore';
+import { chooseTimeSpanPreset, fitTimeSpanToSignal, fitToSignal, holdNewTrack, timeSpanChoices } from './timeSpan';
 
 function track(seconds: number, sampleRate = 48000): { recording: Recording } {
   return { recording: { sampleRate, samples: new Float32Array(Math.round(seconds * sampleRate)) } };
@@ -40,5 +41,50 @@ describe('Time Span choices', () => {
       { seconds: 30, label: '30 s' },
       { seconds: 60, label: '60 s' },
     ]);
+  });
+});
+
+describe('Recording limit', () => {
+  it('is the Time Span preset just chosen', () => {
+    const store = new StackSettingsStore();
+    expect(store.settings.recordingLimitS).toBe(10);
+
+    chooseTimeSpanPreset(store, 30);
+
+    expect(store.settings.timeSpanS).toBe(30);
+    expect(store.settings.recordingLimitS).toBe(30);
+  });
+
+  it('stays at the last chosen preset after Fit to signal', () => {
+    const store = new StackSettingsStore();
+    chooseTimeSpanPreset(store, 30);
+
+    fitToSignal(store, [track(4.5)]);
+
+    expect(store.settings.timeSpanS).toBe(4.5);
+    expect(store.settings.recordingLimitS).toBe(30);
+  });
+});
+
+describe('A new Track after Fit to signal', () => {
+  it('widens the Time Span to fit when it is longer', () => {
+    const store = new StackSettingsStore();
+    chooseTimeSpanPreset(store, 30);
+    fitToSignal(store, [track(4.5)]);
+
+    holdNewTrack(store, track(12).recording);
+
+    expect(store.settings.timeSpanS).toBe(12);
+    expect(store.settings.recordingLimitS).toBe(30);
+  });
+
+  it('leaves the Time Span alone when it fits', () => {
+    const store = new StackSettingsStore();
+    chooseTimeSpanPreset(store, 30);
+    fitToSignal(store, [track(4.5)]);
+
+    holdNewTrack(store, track(3).recording);
+
+    expect(store.settings.timeSpanS).toBe(4.5);
   });
 });

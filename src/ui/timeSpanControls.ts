@@ -1,11 +1,11 @@
 import type { Stack } from '../stack/stack';
 import type { StackSettingsStore } from '../stack/settingsStore';
-import { fitTimeSpanToSignal, timeSpanChoices } from '../stack/timeSpan';
+import { TIME_SPAN_PRESETS_S, chooseTimeSpanPreset, fitTimeSpanToSignal, fitToSignal, timeSpanChoices } from '../stack/timeSpan';
 
 /**
  * Stack header controls for the SPEC §3 time axis: the Time Span selector
- * (10, 15, 30, 60 s, plus a fitted value) and **Fit to signal**. Changes go
- * through `store.update({ timeSpanS })`, which redraws every Track. Disabled
+ * (10, 15, 30, 60 s, plus a fitted value) and **Fit to signal**. Choosing a
+ * preset also sets the recording limit; Fit to signal leaves it. Disabled
  * while the store is locked (recording); Fit to signal also while no Track
  * holds audio.
  */
@@ -36,13 +36,12 @@ export function createTimeSpanControls(store: StackSettingsStore, stack: Stack):
 
   select.addEventListener('change', () => {
     const seconds = Number(select.value);
-    if (Number.isFinite(seconds) && seconds > 0) store.update({ timeSpanS: seconds });
+    if (TIME_SPAN_PRESETS_S.includes(seconds)) chooseTimeSpanPreset(store, seconds);
     show();
   });
 
   fit.addEventListener('click', () => {
-    const seconds = fitTimeSpanToSignal(stack.tracks);
-    if (seconds !== null) store.update({ timeSpanS: seconds });
+    fitToSignal(store, stack.tracks);
     show();
   });
 

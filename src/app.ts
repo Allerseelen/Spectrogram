@@ -1,6 +1,7 @@
 import { Stack } from './stack/stack';
 import { createStackRedraw, type AnalyzeRecording } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
+import { holdNewTrack } from './stack/timeSpan';
 import { warnBeforeClose } from './ui/closeWarning';
 import { ImportControl } from './ui/importControl';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
@@ -33,6 +34,7 @@ export function createApp(root: HTMLElement): void {
     stackView,
     client,
     settings: () => store.settings,
+    recorded: (recording) => holdNewTrack(store, recording),
     status: (message) => { status.textContent = message; },
   });
   // Analyse a stored Recording in the worker (imports and settings redraws).
