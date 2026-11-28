@@ -34,6 +34,8 @@ export async function startRecording(options: {
   analysis: AnalysisSettings;
   client: AnalysisClient;
   onFrames: (spec: Spectrogram) => void;
+  /** Every captured chunk as it arrives, e.g. for the input level meter. */
+  onInput?: (samples: Float32Array) => void;
 }): Promise<ActiveRecording> {
   let buffer: RecordingBuffer | null = null;
   let job: ReturnType<AnalysisClient['start']> | null = null;
@@ -49,6 +51,7 @@ export async function startRecording(options: {
 
   const mic = await openMicrophone((chunk) => {
     if (stopped || !buffer || !job) return;
+    options.onInput?.(chunk);
     const accepted = buffer.append(chunk);
     if (accepted.length > 0) job.push(accepted.slice());
     if (buffer.isFull) stop();

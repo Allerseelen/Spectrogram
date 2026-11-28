@@ -42,6 +42,18 @@ describe('createStackRedraw', () => {
     for (const t of tracks) expect(t.settings).toBe(c.settings);
   });
 
+  it('redraws every Track on a new Time Span without re-analysing', async () => {
+    let analyses = 0;
+    const redraw = createStackRedraw(async (rec, a) => { analyses++; return analyzeNow(rec, a); });
+    const tracks = [new FakeTrack(recording(0.2)), new FakeTrack(recording(0.3)), new FakeTrack(null)];
+
+    const c = change({ timeSpanS: 30 });
+    await redraw(c, tracks);
+
+    expect(analyses).toBe(0);
+    for (const t of tracks) expect(t.settings?.timeSpanS).toBe(30);
+  });
+
   it('re-analyses every Track from its stored audio when the FFT Window Length changes', async () => {
     const redraw = createStackRedraw(analyzeNow);
     const tracks = [new FakeTrack(recording(0.2)), new FakeTrack(recording(0.5)), new FakeTrack(null)];

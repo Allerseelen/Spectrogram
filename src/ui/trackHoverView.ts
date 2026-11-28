@@ -9,7 +9,7 @@ export interface HoverHost {
   /** Positioned box around the Spectrogram canvas; pointer events are read here. */
   readonly plotArea: HTMLElement;
   timeView(): TimeView;
-  spectrogram(): Spectrogram | null;
+  readonly currentSpectrogram: Spectrogram | null;
   frequencyAxis(): FrequencyAxis;
 }
 
@@ -77,7 +77,7 @@ export class TrackHoverView {
     const plot = this.plot();
     const view = this.host.timeView();
     return readoutAt(
-      this.host.spectrogram(),
+      this.host.currentSpectrogram,
       { width: plot.w, height: plot.h, startS: view.startS, endS: view.endS, frequencyAxis: this.host.frequencyAxis() },
       this.pointer.x - plot.x,
       this.pointer.y - plot.y,

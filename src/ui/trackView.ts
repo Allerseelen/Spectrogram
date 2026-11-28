@@ -20,7 +20,7 @@ export class TrackView {
   /** Positioned box holding the Spectrogram canvas; overlays (playhead, Region) go here. */
   readonly plotArea: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
-  private spec: Spectrogram | null = null;
+  private spectrogram: Spectrogram | null = null;
   private settings: StackSettings;
   private pending = false;
 
@@ -40,8 +40,13 @@ export class TrackView {
     new ResizeObserver(() => this.requestDraw()).observe(this.canvas);
   }
 
+  /** The Spectrogram currently shown, if any. */
+  get currentSpectrogram(): Spectrogram | null {
+    return this.spectrogram;
+  }
+
   setSpectrogram(spec: Spectrogram | null): void {
-    this.spec = spec;
+    this.spectrogram = spec;
     this.requestDraw();
   }
 
@@ -50,14 +55,14 @@ export class TrackView {
     this.requestDraw();
   }
 
+  /** The Spectrogram with its axes as drawn on screen (for Export Stack PNG). */
+  get image(): HTMLCanvasElement {
+    return this.canvas;
+  }
+
   /** The time shown across the Spectrogram (zoom will narrow it). */
   timeView(): TimeView {
     return { startS: 0, endS: this.settings.timeSpanS };
-  }
-
-  /** The Spectrogram on show, if any (the hover readout reads levels from it). */
-  spectrogram(): Spectrogram | null {
-    return this.spec;
   }
 
   /** The frequency axis the Spectrogram is drawn on. */
@@ -98,8 +103,8 @@ export class TrackView {
     ctx.fillRect(plot.x, plot.y, plot.w, plot.h);
 
     const { timeSpanS, frequencyAxis, colormap } = this.settings;
-    if (this.spec && this.spec.frameCount > 0) {
-      const image = renderSpectrogramImage(this.spec, {
+    if (this.spectrogram && this.spectrogram.frameCount > 0) {
+      const image = renderSpectrogramImage(this.spectrogram, {
         width: Math.round(plot.w * dpr),
         height: Math.round(plot.h * dpr),
         timeSpanS,
