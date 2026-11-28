@@ -81,10 +81,24 @@ export class Stack {
       name: defaultTrackName(this.list.map((t) => t.name)),
       recording: null,
     };
-    this.list = [...this.list, track];
-    this.emit({ type: 'track-added', track, index: this.list.length - 1 });
-    this.setSelected(track.id);
+    this.append(track);
     this.setRecording(track.id);
+    return track;
+  }
+
+  /**
+   * Append a Track that already has its Recording (an imported file) at the
+   * bottom and make it the Selected Track. A blank name falls back to
+   * "Track N". Does not affect a Track that is recording.
+   */
+  addTrack(name: string, recording: Recording): Track {
+    const trimmed = name.trim();
+    const track: Track = {
+      id: this.nextId++,
+      name: trimmed === '' ? defaultTrackName(this.list.map((t) => t.name)) : trimmed,
+      recording,
+    };
+    this.append(track);
     return track;
   }
 
@@ -172,6 +186,12 @@ export class Stack {
     this.list = [...rest.slice(0, to), this.list[from], ...rest.slice(to)];
     this.emit({ type: 'track-moved', trackId: id, index: to });
     return true;
+  }
+
+  private append(track: Track): void {
+    this.list = [...this.list, track];
+    this.emit({ type: 'track-added', track, index: this.list.length - 1 });
+    this.setSelected(track.id);
   }
 
   private setSelected(id: TrackId | null): void {

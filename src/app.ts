@@ -1,7 +1,8 @@
 import { Stack } from './stack/stack';
-import { createStackRedraw } from './stack/redraw';
+import { createStackRedraw, type AnalyzeRecording } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
 import { warnBeforeClose } from './ui/closeWarning';
+import { ImportControl } from './ui/importControl';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { createExportStackButton } from './ui/exportStackButton';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
@@ -33,9 +34,19 @@ export function createApp(root: HTMLElement): void {
     settings: () => store.settings,
     status: (message) => { status.textContent = message; },
   });
+  // Analyse a stored Recording in the worker (imports and settings redraws).
+  const analyze: AnalyzeRecording = (recording, analysis) => {
+    const job = client.start(recording.sampleRate, analysis);
+    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
+    return job.finish();
+  };
+  const importControl = new ImportControl({
+    stack, stackView, analyze, settings: () => store.settings, status: (message) => { status.textContent = message; },
+  });
   const exportStack = createExportStackButton(stack, stackView, (message) => { status.textContent = message; });
   header.append(
     ...recordControl.elements,
+    ...importControl.elements,
     ...createSettingsControls(store),
     createFrequencyAxisControls(store),
     createTimeSpanControls(store, stack),
@@ -51,11 +62,7 @@ export function createApp(root: HTMLElement): void {
   });
 
   // A settings change redraws every Track (re-analysing stored audio if needed).
-  const redraw = createStackRedraw((recording, analysis) => {
-    const job = client.start(recording.sampleRate, analysis);
-    job.push(recording.samples.slice()); // the worker takes the buffer; keep the stored audio
-    return job.finish();
-  });
+  const redraw = createStackRedraw(analyze);
   store.subscribe((change) => {
     redraw(change, stackView.redrawableTracks()).catch((err) => {
       status.textContent = `Redraw failed: ${(err as Error).message}`;

@@ -71,6 +71,42 @@ describe('Stack: recording a new Track', () => {
   });
 });
 
+describe('Stack: adding a Track with a finished Recording (import)', () => {
+  it('appends it at the bottom with its name and Recording, and selects it', () => {
+    const stack = new Stack();
+    stack.startRecordingNewTrack();
+    stack.finishRecording(fakeRecording(1));
+    const recording = fakeRecording(2);
+    const events: StackEvent[] = [];
+    stack.subscribe((e) => events.push(e));
+
+    const track = stack.addTrack('vowel a', recording);
+
+    expect(stack.tracks.map((t) => t.name)).toEqual(['Track 1', 'vowel a']);
+    expect(stack.track(track.id)?.recording).toBe(recording);
+    expect(stack.selectedTrack?.id).toBe(track.id);
+    expect(stack.recordingTrack).toBeNull();
+    expect(events).toEqual([
+      { type: 'track-added', track, index: 1 },
+      { type: 'selection-changed', selectedId: track.id },
+    ]);
+  });
+
+  it('falls back to "Track N" for a blank name', () => {
+    const stack = new Stack();
+    expect(stack.addTrack('  ', fakeRecording(1)).name).toBe('Track 1');
+    expect(stack.addTrack(' vowel i ', fakeRecording(1)).name).toBe('vowel i');
+  });
+
+  it('can be added while another Track records, without ending that recording', () => {
+    const stack = new Stack();
+    const recordingTrack = stack.startRecordingNewTrack();
+    stack.addTrack('stimulus', fakeRecording(1));
+    expect(stack.recordingTrack?.id).toBe(recordingTrack.id);
+    expect(stack.tracks.map((t) => t.name)).toEqual(['Track 1', 'stimulus']);
+  });
+});
+
 describe('Stack: Selected Track', () => {
   it('selects at most one Track at a time', () => {
     const stack = stackWithTracks(3);
