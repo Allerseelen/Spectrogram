@@ -6,6 +6,7 @@ import { warnBeforeClose } from './ui/closeWarning';
 import { ImportControl } from './ui/importControl';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
 import { createExportStackButton } from './ui/exportStackButton';
+import { createStackFileControls } from './ui/stackFileControls';
 import { createF0ContourToggle } from './ui/f0ContourToggle';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
@@ -77,6 +78,7 @@ export function createApp(root: HTMLElement): void {
     createTimeSpanControls(store, stack),
     createZoomControls(stackView),
     exportStack,
+    ...createStackFileControls({ stack, store, stackView, analyze, status: (message) => { status.textContent = message; } }),
     status,
   );
   root.append(header, createStackSizeWarning(stack), modulationPanel.element, stackView.element, createZoomScrollbar(stackView.zoom));

@@ -124,6 +124,34 @@ export class Stack {
   }
 
   /**
+   * Load a saved Stack (SPEC §11): every Track is removed, then `tracks` are
+   * added top to bottom with new ids, and the Track at `selectedIndex` (or
+   * none) becomes the Selected Track. Recording and Derivation objects are
+   * kept as given, so Derived Tracks stay linked to their originals. A blank
+   * name falls back to "Track N". Throws while a Track is recording.
+   */
+  restore(tracks: ReadonlyArray<Omit<Track, 'id' | 'recording'> & { readonly recording: Recording }>, selectedIndex: number | null): void {
+    if (this.recordingId !== null) throw new Error('Cannot load a Stack while a Track is recording');
+    this.setSelected(null);
+    for (const { id } of this.list) {
+      this.list = this.list.filter((t) => t.id !== id);
+      this.emit({ type: 'track-removed', trackId: id });
+    }
+    for (const saved of tracks) {
+      const trimmed = saved.name.trim();
+      const track: Track = {
+        id: this.nextId++,
+        name: trimmed === '' ? defaultTrackName(this.list.map((t) => t.name)) : trimmed,
+        recording: saved.recording,
+        ...(saved.derivation && { derivation: saved.derivation }),
+      };
+      this.list = [...this.list, track];
+      this.emit({ type: 'track-added', track, index: this.list.length - 1 });
+    }
+    this.setSelected(selectedIndex === null ? null : this.list[selectedIndex]?.id ?? null);
+  }
+
+  /**
    * Record again into an existing Track (SPEC §2): its Recording is cleared
    * while recording, and it becomes the Selected Track. Ask the user before
    * calling this on a Track that holds a Recording.
