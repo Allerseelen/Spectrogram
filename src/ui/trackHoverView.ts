@@ -1,3 +1,4 @@
+import { prepareHiDpiCanvas } from './hiDpiCanvas';
 import type { Spectrogram } from '../dsp/spectrogram';
 import { timeToX, type TimeView } from '../playback/pointerGesture';
 import type { FrequencyAxis } from '../render/frequencyAxis';
@@ -85,20 +86,9 @@ export class TrackHoverView {
   }
 
   private draw(): void {
-    const dpr = window.devicePixelRatio || 1;
-    const cssW = this.canvas.clientWidth;
-    const cssH = this.canvas.clientHeight;
-    if (cssW === 0 || cssH === 0) return;
-    const w = Math.round(cssW * dpr);
-    const h = Math.round(cssH * dpr);
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-    }
-    const ctx = this.canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
+    const drawing = prepareHiDpiCanvas(this.canvas);
+    if (!drawing) return;
+    const { ctx } = drawing;
 
     const plot = this.plot();
     ctx.save();

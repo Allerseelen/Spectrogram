@@ -1,3 +1,4 @@
+import { prepareHiDpiCanvas } from './hiDpiCanvas';
 import type { Spectrogram } from '../dsp/spectrogram';
 import type { PitchTrack } from '../modulation/pitch';
 import { f0ContourPaths } from '../render/f0Contour';
@@ -92,14 +93,9 @@ export class TrackView {
   }
 
   private draw(): void {
-    const dpr = window.devicePixelRatio || 1;
-    const cssW = this.canvas.clientWidth;
-    const cssH = this.canvas.clientHeight;
-    if (cssW === 0 || cssH === 0) return;
-    this.canvas.width = Math.round(cssW * dpr);
-    this.canvas.height = Math.round(cssH * dpr);
-    const ctx = this.canvas.getContext('2d');
-    if (!ctx) return;
+    const drawing = prepareHiDpiCanvas(this.canvas);
+    if (!drawing) return;
+    const { ctx, cssW, cssH, dpr } = drawing;
 
     const plot = plotRect(cssW, cssH);
     const style = getComputedStyle(this.element);
@@ -108,8 +104,6 @@ export class TrackView {
     const [r, g, b] = colorAt(this.settings.colormap, 0);
     const plotBg = `rgb(${r}, ${g}, ${b})`;
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
     ctx.fillStyle = plotBg;
     ctx.fillRect(plot.x, plot.y, plot.w, plot.h);
 

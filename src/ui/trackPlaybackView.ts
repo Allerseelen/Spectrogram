@@ -1,3 +1,4 @@
+import { prepareHiDpiCanvas } from './hiDpiCanvas';
 import { resolveGesture, timeToX, xToTime, type TimeView } from '../playback/pointerGesture';
 import type { Region } from '../playback/region';
 import type { TrackPlayback } from '../playback/trackPlayback';
@@ -139,20 +140,9 @@ export class TrackPlaybackView {
   }
 
   private draw(): void {
-    const dpr = window.devicePixelRatio || 1;
-    const cssW = this.overlay.clientWidth;
-    const cssH = this.overlay.clientHeight;
-    if (cssW === 0 || cssH === 0) return;
-    const w = Math.round(cssW * dpr);
-    const h = Math.round(cssH * dpr);
-    if (this.overlay.width !== w || this.overlay.height !== h) {
-      this.overlay.width = w;
-      this.overlay.height = h;
-    }
-    const ctx = this.overlay.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
+    const drawing = prepareHiDpiCanvas(this.overlay);
+    if (!drawing) return;
+    const { ctx } = drawing;
     if (this.playback.durationS === 0) return;
 
     const plot = this.plot();
