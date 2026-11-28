@@ -11,13 +11,13 @@ Browser spectrogram tool for a speech and hearing science course. Spec: `docs/SP
 ## Layout
 
 - `src/dsp/`: pure signal processing (FFT, Gaussian window, pre-emphasis, `SpectrogramAnalyzer`, `Spectrogram`). No DOM.
-- `src/render/`: pure rendering (colormaps, frequency and time axes, `renderSpectrogramImage` to RGBA). No DOM.
-- `src/audio/`: microphone capture (AudioWorklet) and recording buffers.
+- `src/render/`: pure rendering (colormaps, frequency and time axes, plot geometry: `TimeView` and the time/pixel mapping in `plotGeometry.ts`, `renderSpectrogramImage` to RGBA). No DOM.
+- `src/audio/`: the `Recording` type (`recording.ts`, DOM-free), microphone capture (AudioWorklet) and recording buffers.
 - `src/worker/`: analysis Web Worker, its message protocol, and the main-thread `AnalysisClient`.
 - `src/playback/`: per-Track playback (`TrackPlayback` over an `AudioOutput`; `WebAudioOutput` is the browser one), Play Stack (`StackPlayback`, sequencing over the Tracks' `TrackPlayback`s), Region and pointer-gesture math. Space/Esc are in `src/ui/keyboard.ts`. DOM-free except `webAudioOutput.ts`.
 - `src/modulation/`: pure modulation DSP (ADR 0001): `measureF0` (Boersma AC + Viterbi, returns an `F0Contour`), `pitchMarks`, `psola`, `resample` (Formant Dispersion Scale), and the entry point `modulate` / `analyzeSource`. No DOM. Runs in `src/worker/modulation.worker.ts` via `ModulationClient`; `ModulationPreview` (src/playback/) plays results.
 - `src/stack/`: Stack-wide settings and state.
-- `src/ui/`: DOM and canvas views. `src/app.ts` wires everything; keep it thin.
+- `src/ui/`: DOM and canvas views. Header controls share a `StackContext` (`stackContext.ts`). `src/app.ts` wires everything; keep it thin.
 
 ## Agent skills
 
