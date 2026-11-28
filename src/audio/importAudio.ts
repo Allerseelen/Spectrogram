@@ -3,7 +3,7 @@
  * DOM-free: the browser decoder is passed in.
  */
 import type { Recording } from './recorder';
-import { isWav, parseWav, type DecodedAudio } from './wavFile';
+import { isWav, parseWav, type DecodedAudio } from './wav';
 
 export interface ImportedAudio {
   /** Default Track name: the file name without its extension. */

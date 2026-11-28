@@ -1,4 +1,4 @@
-import type { DecodedAudio } from './wavFile';
+import type { DecodedAudio } from './wav';
 
 /**
  * Rate MP3s are decoded at. decodeAudioData always resamples to its

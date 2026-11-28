@@ -1,12 +1,15 @@
 import { Stack } from './stack/stack';
 import { createStackRedraw, type AnalyzeRecording } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
+import { warnBeforeClose } from './ui/closeWarning';
 import { ImportControl } from './ui/importControl';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
+import { createExportStackButton } from './ui/exportStackButton';
 import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
 import { createSettingsControls } from './ui/settingsControls';
 import { StackView } from './ui/stackView';
+import { createTimeSpanControls } from './ui/timeSpanControls';
 import { AnalysisClient } from './worker/analysisClient';
 import { WebAudioOutput } from './playback/webAudioOutput';
 
@@ -39,8 +42,18 @@ export function createApp(root: HTMLElement): void {
   const importControl = new ImportControl({
     stack, stackView, analyze, settings: () => store.settings, status: (message) => { status.textContent = message; },
   });
-  header.append(recordControl.button, ...importControl.elements, ...createSettingsControls(store), createFrequencyAxisControls(store), status);
+  const exportStack = createExportStackButton(stack, stackView, (message) => { status.textContent = message; });
+  header.append(
+    recordControl.button,
+    ...importControl.elements,
+    ...createSettingsControls(store),
+    createFrequencyAxisControls(store),
+    createTimeSpanControls(store, stack),
+    exportStack,
+    status,
+  );
   root.append(header, stackView.element);
+  warnBeforeClose(window, () => stack.tracks.length);
 
   // Stack settings are locked while any Track records (SPEC §2).
   stack.subscribe((e) => {

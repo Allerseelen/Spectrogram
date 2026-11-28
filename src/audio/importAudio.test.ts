@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ImportError, importAudioFile } from './importAudio';
-import type { DecodedAudio } from './wavFile';
+import type { DecodedAudio } from './wav';
 
 /** A minimal 16-bit PCM WAV with interleaved `frames` (one array per frame). */
 function pcm16Wav(sampleRate: number, frames: number[][]): ArrayBuffer {
