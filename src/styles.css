@@ -111,6 +111,34 @@ button:disabled { opacity: 0.5; cursor: default; }
 .frequency-input { font: inherit; padding: 4px 6px; width: 5.5em; }
 .preset-button { min-width: 0; padding: 4px 12px; }
 
+/* Track management (SPEC §1): grip, X button, drop marker, size warning */
+.track-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.track-bar .track-name { flex: 1; margin-bottom: 0; }
+.track-grip, .track-delete {
+  min-width: 0;
+  padding: 0 10px;
+  line-height: 1.6;
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+}
+.track-grip { cursor: grab; touch-action: none; font-size: 1.2em; }
+.track-grip:active { cursor: grabbing; }
+.track-delete { font-size: 1.5em; line-height: 1; padding: 2px 10px; }
+.track-delete:hover:not(:disabled) { color: #fff; background: var(--danger); border-color: var(--danger); }
+.track-grip:hover { color: var(--fg); border-color: #ccc; }
+.track.dragging { opacity: 0.6; }
+.track.drop-before { box-shadow: 0 -8px 0 -2px var(--accent); }
+.track.drop-after { box-shadow: 0 8px 0 -2px var(--accent); }
+.stack-warning {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 2px solid #b26a00;
+  border-radius: 6px;
+  background: #fff4e0;
+  color: #5c3700;
+  font-weight: 600;
+}
 /* Recording polish (SPEC §2) */
 .level-meter { display: inline-flex; align-items: center; gap: 8px; }
 .level-meter[hidden] { display: none; }

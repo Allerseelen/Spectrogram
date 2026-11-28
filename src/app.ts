@@ -9,6 +9,7 @@ import { keyPressOf, shortcutAction } from './ui/keyboard';
 import { RecordControl } from './ui/recordControl';
 import { createPlayStackControl } from './ui/playStackControl';
 import { createSettingsControls } from './ui/settingsControls';
+import { createStackSizeWarning } from './ui/stackSizeWarning';
 import { StackView } from './ui/stackView';
 import { createTimeSpanControls } from './ui/timeSpanControls';
 import { AnalysisClient } from './worker/analysisClient';
@@ -54,7 +55,7 @@ export function createApp(root: HTMLElement): void {
     exportStack,
     status,
   );
-  root.append(header, stackView.element);
+  root.append(header, createStackSizeWarning(stack), stackView.element);
   warnBeforeClose(window, () => stack.tracks.length);
 
   // Stack settings are locked while any Track records (SPEC §2).

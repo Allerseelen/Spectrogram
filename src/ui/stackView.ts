@@ -6,10 +6,12 @@ import type { Recording } from '../audio/recorder';
 import type { AudioOutput } from '../playback/audioOutput';
 import { StackPlayback } from '../playback/stackPlayback';
 import { TrackPlayback } from '../playback/trackPlayback';
+import { deleteTrackPrompt } from '../stack/trackManagement';
 import { exportTrackWav, type TrackImage } from './stackExport';
 import { TrackNameField } from './trackNameField';
 import { TrackHoverView } from './trackHoverView';
 import { TrackPlaybackView } from './trackPlaybackView';
+import { TrackReorder } from './trackReorder';
 import { TrackView } from './trackView';
 
 interface TrackEntry {
@@ -17,6 +19,7 @@ interface TrackEntry {
   readonly name: TrackNameField;
   readonly playback: TrackPlayback;
   readonly playbackView: TrackPlaybackView;
+  readonly deleteButton: HTMLButtonElement;
   readonly exportButton: HTMLButtonElement;
   readonly hover: TrackHoverView;
   /** The Recording `playback` holds, to spot when the Track's Recording changes. */
@@ -26,13 +29,15 @@ interface TrackEntry {
 /**
  * The Stack on screen: one TrackView per Track, top to bottom, all drawn on
  * the same Time Span so the time axes line up. Mirrors the Stack model via
- * its events; clicking a Track selects it, clicking its name renames it.
+ * its events; clicking a Track selects it, clicking its name renames it,
+ * its grip reorders it and its X button deletes it.
  */
 export class StackView {
   readonly element: HTMLElement;
   /** Play Stack: every Track top to bottom (SPEC §6). */
   readonly stackPlayback: StackPlayback;
   private readonly entries = new Map<TrackId, TrackEntry>();
+  private readonly reorder: TrackReorder;
 
   /**
    * `settings` reads the current Stack settings (for Tracks added later);
@@ -49,6 +54,8 @@ export class StackView {
       stack.tracks.flatMap((track) => this.entries.get(track.id)?.playback ?? []),
     );
     this.stackPlayback.onChange(() => this.showStackPlaybackTrack());
+    this.reorder = new TrackReorder(stack, () =>
+      stack.tracks.flatMap((t) => this.entries.get(t.id)?.view.element ?? []));
     for (const [index, track] of stack.tracks.entries()) this.add(track.id, track.name, index);
     stack.subscribe((e) => this.onEvent(e));
   }
@@ -119,6 +126,13 @@ export class StackView {
         this.entries.get(e.trackId)?.view.element.remove();
         this.entries.delete(e.trackId);
         break;
+      case 'track-moved': {
+        const element = this.entries.get(e.trackId)?.view.element;
+        if (!element) break;
+        const others = [...this.element.children].filter((c) => c !== element);
+        this.element.insertBefore(element, others[e.index] ?? null);
+        break;
+      }
       case 'recording-changed':
         if (e.recordingId !== null) this.stopPlayback(); // keep playback out of the microphone
         this.refreshStates();
@@ -133,6 +147,11 @@ export class StackView {
     const view = new TrackView(name, this.settings());
     const field = new TrackNameField(name, (value) => this.stack.rename(id, value));
     view.nameElement.replaceChildren(field.element);
+    const deleteButton = this.createDeleteButton(id);
+    const bar = document.createElement('div');
+    bar.className = 'track-bar';
+    view.nameElement.before(bar);
+    bar.append(this.reorder.createGrip(id), view.nameElement, deleteButton);
     view.element.addEventListener('click', () => this.stack.select(id));
     const recording = this.stack.track(id)?.recording ?? null;
     const playback = new TrackPlayback(this.output);
@@ -147,9 +166,25 @@ export class StackView {
     playbackView.controls.append(exportButton);
     // Over the playback overlay; hovering any Track moves the crosshair on every Track (SPEC §7).
     const hover = new TrackHoverView(view, (timeS) => this.setCrosshair(timeS));
-    this.entries.set(id, { view, name: field, playback, playbackView, exportButton, hover, recording });
+    this.entries.set(id, { view, name: field, playback, playbackView, deleteButton, exportButton, hover, recording });
     this.element.insertBefore(view.element, this.element.children[index] ?? null);
     this.refreshStates();
+  }
+
+  /** The X button that deletes this Track, after confirmation (SPEC §1). */
+  private createDeleteButton(id: TrackId): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'track-delete';
+    button.textContent = '×';
+    button.title = 'Delete this Track';
+    button.setAttribute('aria-label', 'Delete Track');
+    button.addEventListener('click', (e) => {
+      e.stopPropagation(); // deleting a Track does not select it
+      const track = this.stack.track(id);
+      if (track && window.confirm(deleteTrackPrompt(track))) this.stack.remove(id);
+    });
+    return button;
   }
 
   private setCrosshair(timeS: number | null): void {
@@ -180,7 +215,8 @@ export class StackView {
 
   private refreshStates(): void {
     const recordingId = this.stack.recordingTrack?.id ?? null;
-    for (const [id, { view }] of this.entries) {
+    for (const [id, { view, deleteButton }] of this.entries) {
+      deleteButton.disabled = id === recordingId; // the Stack refuses to delete the Track being recorded
       const selected = this.stack.isSelected(id);
       view.element.classList.toggle('selected', selected);
       view.element.classList.toggle('recording', id === recordingId);

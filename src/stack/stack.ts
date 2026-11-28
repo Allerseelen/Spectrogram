@@ -15,6 +15,8 @@ export type StackEvent =
   | { readonly type: 'track-added'; readonly track: Track; readonly index: number }
   | { readonly type: 'track-changed'; readonly track: Track }
   | { readonly type: 'track-removed'; readonly trackId: TrackId }
+  /** The Track now sits at `index` in the new order (0 = top). */
+  | { readonly type: 'track-moved'; readonly trackId: TrackId; readonly index: number }
   | { readonly type: 'selection-changed'; readonly selectedId: TrackId | null }
   | { readonly type: 'recording-changed'; readonly recordingId: TrackId | null };
 
@@ -155,6 +157,34 @@ export class Stack {
     const track = this.find(id);
     if (trimmed === '' || !track) return false;
     if (track.name !== trimmed) this.replace(id, { name: trimmed });
+    return true;
+  }
+
+  /**
+   * Delete a Track (any Track, not only the Selected Track). Deleting the
+   * Selected Track clears the selection. The Track being recorded cannot be
+   * deleted. Returns whether a Track was deleted.
+   */
+  remove(id: TrackId): boolean {
+    if (id === this.recordingId || !this.find(id)) return false;
+    if (this.selectedId === id) this.setSelected(null);
+    this.list = this.list.filter((t) => t.id !== id);
+    this.emit({ type: 'track-removed', trackId: id });
+    return true;
+  }
+
+  /**
+   * Move a Track so it ends up at `index` (0 = top), clamped to the Stack.
+   * Returns whether the order changed.
+   */
+  move(id: TrackId, index: number): boolean {
+    const from = this.list.findIndex((t) => t.id === id);
+    if (from < 0) return false;
+    const to = Math.min(Math.max(0, Math.trunc(index)), this.list.length - 1);
+    if (to === from) return false;
+    const rest = this.list.filter((t) => t.id !== id);
+    this.list = [...rest.slice(0, to), this.list[from], ...rest.slice(to)];
+    this.emit({ type: 'track-moved', trackId: id, index: to });
     return true;
   }
 
