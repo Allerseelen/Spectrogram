@@ -44,11 +44,20 @@ export function renderSpectrogramImage(spec: Spectrogram, view: SpectrogramView)
   const { binCount, binHz, timeStep } = spec;
   const floorDb = spec.peakDb - dynamicRangeDb;
 
-  // Fractional FFT bin for the centre of each pixel row (row 0 = top).
+  // Per pixel row (row 0 = top): the fractional FFT bin at the row's centre,
+  // and the whole bins the row covers. A row narrower than a bin interpolates
+  // at its centre; a wider one (high frequencies on Log, Bark, Mel) takes the
+  // loudest covered bin, so narrow harmonics are not lost between rows.
+  const toBin = (unit: number) => Math.min(binCount - 1, Math.max(0, unitToFrequency(view.frequencyAxis, unit) / binHz));
   const rowBin = new Float64Array(height);
+  const rowFirst = new Int32Array(height);
+  const rowLast = new Int32Array(height);
   for (let y = 0; y < height; y++) {
-    const hz = unitToFrequency(view.frequencyAxis, 1 - (y + 0.5) / height);
-    rowBin[y] = Math.min(binCount - 1, Math.max(0, hz / binHz));
+    rowBin[y] = toBin(1 - (y + 0.5) / height);
+    const lo = toBin(1 - (y + 1) / height);
+    const hi = toBin(1 - y / height);
+    rowFirst[y] = Math.ceil(lo);
+    rowLast[y] = hi - lo >= 1 ? Math.floor(hi) : -1;
   }
 
   const column = new Float32Array(binCount);
@@ -69,10 +78,16 @@ export function renderSpectrogramImage(spec: Spectrogram, view: SpectrogramView)
       for (let k = 0; k < binCount; k++) if (levels[k] > column[k]) column[k] = levels[k];
     }
     for (let y = 0; y < height; y++) {
-      const b = rowBin[y];
-      const k = Math.floor(b);
-      const frac = b - k;
-      const db = k + 1 < binCount ? column[k] * (1 - frac) + column[k + 1] * frac : column[k];
+      let db: number;
+      if (rowLast[y] >= 0) {
+        db = column[rowFirst[y]];
+        for (let k = rowFirst[y] + 1; k <= rowLast[y]; k++) if (column[k] > db) db = column[k];
+      } else {
+        const b = rowBin[y];
+        const k = Math.floor(b);
+        const frac = b - k;
+        db = k + 1 < binCount ? column[k] * (1 - frac) + column[k + 1] * frac : column[k];
+      }
       const c = colormapIndex((db - floorDb) / dynamicRangeDb) * 3;
       const p = (y * width + x) * 4;
       data[p] = colormap[c];
