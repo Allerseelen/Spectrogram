@@ -36,6 +36,10 @@ export interface MicrophoneCapture {
  * rate when the browser reports it, so no resampling happens.
  */
 export async function openMicrophone(onChunk: (samples: Float32Array) => void): Promise<MicrophoneCapture> {
+  // Browsers hide the microphone API on insecure (plain http) pages.
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new DOMException('No microphone API on this page', 'NotSupportedError');
+  }
   const stream = await navigator.mediaDevices.getUserMedia(microphoneConstraints());
   const track = stream.getAudioTracks()[0];
   const nativeRate = track?.getSettings().sampleRate;
