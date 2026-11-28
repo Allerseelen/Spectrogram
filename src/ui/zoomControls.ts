@@ -1,4 +1,4 @@
-import { xToTime } from '../playback/pointerGesture';
+import { xToTime } from '../render/plotGeometry';
 import type { Region } from '../playback/region';
 import { scrollPosition, viewAtScroll, wheelZoomFactor, type TimeZoom } from '../stack/timeZoom';
 import { PLOT_MARGIN, plotRect } from './plotLayout';
@@ -73,7 +73,7 @@ export function attachWheelZoom(stackElement: HTMLElement, zoom: TimeZoom): void
     e.preventDefault();
     const plot = plotRect(plotArea.clientWidth, plotArea.clientHeight);
     const x = e.clientX - plotArea.getBoundingClientRect().left;
-    const anchorS = xToTime(x, zoom.view, { x: plot.x, width: plot.w });
+    const anchorS = xToTime(x, zoom.view, plot);
     zoom.zoomAt(wheelZoomFactor(e.deltaY, e.deltaMode), anchorS);
   }, { passive: false });
 }

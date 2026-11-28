@@ -1,4 +1,4 @@
-import type { TimeView } from '../playback/pointerGesture';
+import type { TimeView } from '../render/plotGeometry';
 import type { Region } from '../playback/region';
 
 /** The narrowest view: 50 ms across (a few glottal pulses). */

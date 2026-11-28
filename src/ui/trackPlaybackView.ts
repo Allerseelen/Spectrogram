@@ -1,8 +1,9 @@
 import { prepareHiDpiCanvas } from './hiDpiCanvas';
-import { resolveGesture, timeToX, xToTime, type TimeView } from '../playback/pointerGesture';
+import { resolveGesture } from '../playback/pointerGesture';
+import { timeToX, xToTime, type PlotRect, type TimeView } from '../render/plotGeometry';
 import type { Region } from '../playback/region';
 import type { TrackPlayback } from '../playback/trackPlayback';
-import { plotRect, type PlotRect } from './plotLayout';
+import { plotRect } from './plotLayout';
 
 /** What the playback view needs from the Track it sits on. */
 export interface PlaybackHost {
@@ -86,10 +87,6 @@ export class TrackPlaybackView {
     return plotRect(this.overlay.clientWidth, this.overlay.clientHeight);
   }
 
-  private span(plot: PlotRect) {
-    return { x: plot.x, width: plot.w };
-  }
-
   private localX(e: PointerEvent): number {
     return e.clientX - this.overlay.getBoundingClientRect().left;
   }
@@ -116,7 +113,7 @@ export class TrackPlaybackView {
     if (this.dragFromX === null) return;
     const fromX = this.dragFromX;
     this.dragFromX = null;
-    const gesture = resolveGesture(fromX, this.localX(e), this.host.timeView(), this.span(this.plot()), this.playback.durationS);
+    const gesture = resolveGesture(fromX, this.localX(e), this.host.timeView(), this.plot(), this.playback.durationS);
     if (gesture.kind === 'region') {
       this.playback.setRegion(gesture.region);
     } else {
@@ -134,8 +131,8 @@ export class TrackPlaybackView {
   private shownRegion(plot: PlotRect): Region | null {
     if (this.dragFromX === null) return this.playback.region;
     const view = this.host.timeView();
-    const a = Math.min(this.playback.durationS, xToTime(this.dragFromX, view, this.span(plot)));
-    const b = Math.min(this.playback.durationS, xToTime(this.dragToX, view, this.span(plot)));
+    const a = Math.min(this.playback.durationS, xToTime(this.dragFromX, view, plot));
+    const b = Math.min(this.playback.durationS, xToTime(this.dragToX, view, plot));
     return a === b ? null : { startS: Math.min(a, b), endS: Math.max(a, b) };
   }
 
@@ -147,7 +144,6 @@ export class TrackPlaybackView {
 
     const plot = this.plot();
     const view = this.host.timeView();
-    const span = this.span(plot);
     const style = getComputedStyle(this.host.element);
     const color = style.getPropertyValue('--playhead').trim() || '#00e5ff';
 
@@ -159,8 +155,8 @@ export class TrackPlaybackView {
     const region = this.shownRegion(plot);
     if (region) {
       // Dim everything outside the Region, then mark its edges.
-      const x0 = timeToX(region.startS, view, span);
-      const x1 = timeToX(region.endS, view, span);
+      const x0 = timeToX(region.startS, view, plot);
+      const x1 = timeToX(region.endS, view, plot);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
       ctx.fillRect(plot.x, plot.y, x0 - plot.x, plot.h);
       ctx.fillRect(x1, plot.y, plot.x + plot.w - x1, plot.h);
@@ -176,7 +172,7 @@ export class TrackPlaybackView {
       ctx.setLineDash([]);
     }
 
-    const x = timeToX(this.playback.position(), view, span);
+    const x = timeToX(this.playback.position(), view, plot);
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();

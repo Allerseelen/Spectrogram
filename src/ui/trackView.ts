@@ -7,8 +7,8 @@ import { frequencyAxisTitle, frequencyTicks, type FrequencyAxis } from '../rende
 import { DYNAMIC_RANGE_DB, renderSpectrogramImage } from '../render/spectrogramImage';
 import { TIME_AXIS_TITLE, timeTicks } from '../render/timeAxis';
 import type { StackSettings } from '../stack/stackSettings';
-import type { TimeView } from '../playback/pointerGesture';
-import { plotRect, type PlotRect } from './plotLayout';
+import { timeToX, type PlotRect, type TimeView } from '../render/plotGeometry';
+import { plotRect } from './plotLayout';
 
 const FONT_PX = 15;
 
@@ -155,8 +155,8 @@ export class TrackView {
     // Time axis (bottom).
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    for (const tick of timeTicks(view.endS, view.startS)) {
-      const x = plot.x + plot.w * tick.unit;
+    for (const tick of timeTicks(view)) {
+      const x = timeToX(tick.value, view, plot);
       ctx.beginPath();
       ctx.moveTo(Math.round(x) + 0.5, plot.y + plot.h);
       ctx.lineTo(Math.round(x) + 0.5, plot.y + plot.h + 6);
@@ -169,9 +169,7 @@ export class TrackView {
   /** The F0 contour: cyan with a dark edge so it reads on Inferno and Grayscale, under the playhead and hover lines. */
   private drawContour(ctx: CanvasRenderingContext2D, plot: PlotRect, pitch: PitchTrack): void {
     const view = this.timeView();
-    const paths = f0ContourPaths(pitch, {
-      width: plot.w, height: plot.h, startS: view.startS, endS: view.endS, frequencyAxis: this.settings.frequencyAxis,
-    });
+    const paths = f0ContourPaths(pitch, plot, view, this.settings.frequencyAxis);
     ctx.save();
     ctx.beginPath();
     ctx.rect(plot.x, plot.y, plot.w, plot.h);
@@ -179,10 +177,10 @@ export class TrackView {
     ctx.beginPath();
     for (const path of paths) {
       const [first] = path;
-      ctx.moveTo(plot.x + first.x, plot.y + first.y);
+      ctx.moveTo(first.x, first.y);
       // A lone voiced frame gets a short tick so it still shows.
-      if (path.length === 1) ctx.lineTo(plot.x + first.x + 1, plot.y + first.y);
-      for (const p of path.slice(1)) ctx.lineTo(plot.x + p.x, plot.y + p.y);
+      if (path.length === 1) ctx.lineTo(first.x + 1, first.y);
+      for (const p of path.slice(1)) ctx.lineTo(p.x, p.y);
     }
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
