@@ -1,6 +1,6 @@
 import type { Recording } from '../audio/recorder';
 import type { ModulationParams } from '../modulation/modulate';
-import { formatCents } from '../modulation/sliders';
+import { formatCents, formatScale } from '../modulation/sliders';
 import type { Track } from './stack';
 
 /**
@@ -54,6 +54,5 @@ export interface NamedParams {
 
 /** Auto-name for a Derived Track (SPEC §9), e.g. `vowel a (F0 +400¢, ×1.15)`. */
 export function derivedTrackName(originalName: string, params: NamedParams): string {
-  const k = params.formantScale ?? 1;
-  return `${originalName} (F0 ${formatCents(params.f0ShiftCents)}, ×${k.toFixed(2)})`;
+  return `${originalName} (F0 ${formatCents(params.f0ShiftCents)}, ${formatScale(params.formantScale ?? 1)})`;
 }

@@ -1,11 +1,14 @@
 import { trackPitch, type PitchTrack } from './pitch';
-import { pitchMarks, type PitchMarks } from './pitchMarks';
+import { MAX_PERIOD_S, pitchMarks, type PitchMarks } from './pitchMarks';
 import { psola } from './psola';
+import { resample } from './resample';
 
 /** Slider values for one modulation (SPEC §9). */
 export interface ModulationParams {
   /** F0 Shift in cents, -2400 to +2400. */
   readonly f0ShiftCents: number;
+  /** Formant Dispersion Scale k, 0.25 to 4; omitted means 1. */
+  readonly formantScale?: number;
 }
 
 /**
@@ -33,6 +36,13 @@ export function centsToRatio(cents: number): number {
 /**
  * The modulated audio for `params`, the same length and sample rate as the
  * source. Pure: the source samples are not changed.
+ *
+ * Praat "Change gender" (ADR 0001): the samples are relabeled as being at
+ * k x the sample rate, which multiplies every frequency (formants and F0)
+ * by k and divides the duration by k. PSOLA then sets F0 to the shifted
+ * value (pitch factor 2^(c/1200) / k) and restores the duration (duration
+ * factor k), and the result is resampled back to the source rate. Pitch
+ * marks are sample indices, so the source's marks serve every k.
  */
 export function modulate(
   samples: Float32Array,
@@ -40,8 +50,14 @@ export function modulate(
   params: ModulationParams,
   analysis: SourceAnalysis = analyseSource(samples, sampleRate),
 ): Float32Array {
-  return psola(samples, sampleRate, analysis.marks, {
-    pitchFactor: centsToRatio(params.f0ShiftCents),
-    durationFactor: 1,
-  });
+  const k = params.formantScale ?? 1;
+  if (!(k > 0)) throw new Error('Formant Dispersion Scale must be positive');
+  const shifted = psola(
+    samples,
+    sampleRate * k,
+    analysis.marks,
+    { pitchFactor: centsToRatio(params.f0ShiftCents) / k, durationFactor: k },
+    { maxMarkGap: MAX_PERIOD_S * sampleRate },
+  );
+  return k === 1 ? shifted : resample(shifted, k, samples.length);
 }
