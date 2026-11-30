@@ -11,6 +11,8 @@ export type { Recording } from './recording';
 export interface RecordingResult {
   readonly recording: Recording;
   readonly spectrogram: Spectrogram;
+  /** True when recording stopped by itself at the safety limit (MAX_RECORDING_S), not by Stop. */
+  readonly reachedLimit: boolean;
 }
 
 export interface ActiveRecording {
@@ -19,16 +21,16 @@ export interface ActiveRecording {
   readonly spectrogram: Spectrogram;
   /** Stop early. Safe to call more than once. */
   stop(): void;
-  /** Resolves when recording has stopped (Stop pressed or Time Span reached) and analysis is complete. */
+  /** Resolves when recording has stopped (Stop pressed or the safety limit reached) and analysis is complete. */
   readonly done: Promise<RecordingResult>;
 }
 
 /**
- * Record from the microphone for at most `maxSeconds`, analyzing live in
- * the worker. `onFrames` fires whenever new Spectrogram frames arrive.
+ * Record from the microphone until `stop` (or the safety limit,
+ * MAX_RECORDING_S), analyzing live in the worker. `onFrames` fires
+ * whenever new Spectrogram frames arrive.
  */
 export async function startRecording(options: {
-  maxSeconds: number;
   analysis: AnalysisSettings;
   client: AnalysisClient;
   onFrames: (spec: Spectrogram) => void;
@@ -54,7 +56,7 @@ export async function startRecording(options: {
     if (accepted.length > 0) job.push(accepted.slice());
     if (buffer.isFull) stop();
   });
-  buffer = new RecordingBuffer(mic.sampleRate, options.maxSeconds);
+  buffer = new RecordingBuffer(mic.sampleRate);
   job = options.client.start(mic.sampleRate, options.analysis, options.onFrames);
 
   const activeJob = job;
@@ -62,7 +64,8 @@ export async function startRecording(options: {
   const done = stoppedSignal.then(async () => {
     await mic.close();
     const spectrogram = await activeJob.finish();
-    return { recording: { sampleRate: mic.sampleRate, samples: activeBuffer.samples() }, spectrogram };
+    const recording = { sampleRate: mic.sampleRate, samples: activeBuffer.samples() };
+    return { recording, spectrogram, reachedLimit: activeBuffer.isFull };
   });
 
   return { sampleRate: mic.sampleRate, spectrogram: activeJob.spectrogram, stop, done };

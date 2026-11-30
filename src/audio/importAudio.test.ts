@@ -44,11 +44,18 @@ describe('importAudioFile', () => {
     expect(seen).toHaveLength(2);
   });
 
-  it('keeps at most the longest Time Span (60 s) and reports the original length', async () => {
-    const long: DecodedAudio = { sampleRate: 100, channels: [new Float32Array(100 * 75).fill(0.1)] };
+  it('keeps files up to the 5-minute limit whole, whatever the Time Span', async () => {
+    const minute: DecodedAudio = { sampleRate: 100, channels: [new Float32Array(100 * 75).fill(0.1)] };
+    const imported = await importAudioFile('story.mp3', mp3Bytes('ID3'), async () => minute);
+    expect(imported.recording.samples.length).toBe(100 * 75);
+    expect(imported.truncatedFromS).toBeNull();
+  });
+
+  it('keeps at most 5 minutes (the recording limit) and reports the original length', async () => {
+    const long: DecodedAudio = { sampleRate: 100, channels: [new Float32Array(100 * 320).fill(0.1)] };
     const imported = await importAudioFile('lecture.mp3', mp3Bytes('ID3'), async () => long);
-    expect(imported.recording.samples.length).toBe(100 * 60);
-    expect(imported.truncatedFromS).toBe(75);
+    expect(imported.recording.samples.length).toBe(100 * 300);
+    expect(imported.truncatedFromS).toBe(320);
 
     const short = await importAudioFile('a.wav', pcm16Wav(8000, [[1]]), neverDecode);
     expect(short.truncatedFromS).toBeNull();

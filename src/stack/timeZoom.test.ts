@@ -176,12 +176,55 @@ describe('zoom while recording', () => {
     zoom.show({ startS: 1, endS: 3 });
     expect(zoom.view).toEqual({ startS: 0, endS: 10 });
 
-    zoom.setTimeSpan(30); // a fitted Time Span widening when recording starts
+    zoom.setTimeSpan(30);
     expect(zoom.view).toEqual({ startS: 0, endS: 30 });
 
     zoom.setLocked(false);
     expect(zoom.canZoomIn).toBe(true);
     zoom.zoomIn();
     expect(zoom.view).toEqual({ startS: 7.5, endS: 22.5 });
+  });
+});
+
+describe('while a Track records', () => {
+  it('shows the whole Time Span until the Recording outgrows it, then the newest Time Span seconds', () => {
+    const zoom = new TimeZoom(10);
+    zoom.setLocked(true);
+    const seen: { startS: number; endS: number }[] = [];
+    zoom.subscribe((view) => seen.push(view));
+
+    zoom.followRecording(4);
+    expect(zoom.view).toEqual({ startS: 0, endS: 10 });
+
+    zoom.followRecording(12.5);
+    expect(zoom.view).toEqual({ startS: 2.5, endS: 12.5 });
+    expect(seen).toEqual([{ startS: 2.5, endS: 12.5 }]);
+  });
+
+  it('keeps the zoom buttons off while the view follows the recording', () => {
+    const zoom = new TimeZoom(10);
+    zoom.setLocked(true);
+    zoom.followRecording(12.5);
+    expect(zoom.isZoomed).toBe(false);
+    expect(zoom.canZoomIn).toBe(false);
+    expect(zoom.canZoomOut).toBe(false);
+  });
+
+  it('returns to the whole Time Span when recording stops, then follows a widened Time Span', () => {
+    const zoom = new TimeZoom(10);
+    zoom.setLocked(true);
+    zoom.followRecording(12.5);
+
+    zoom.setLocked(false);
+    expect(zoom.view).toEqual({ startS: 0, endS: 10 });
+
+    zoom.setTimeSpan(12.5);
+    expect(zoom.view).toEqual({ startS: 0, endS: 12.5 });
+  });
+
+  it('ignores recording progress when not recording', () => {
+    const zoom = new TimeZoom(10);
+    zoom.followRecording(12.5);
+    expect(zoom.view).toEqual({ startS: 0, endS: 10 });
   });
 });

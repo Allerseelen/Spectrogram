@@ -1,7 +1,7 @@
 import { Stack } from './stack/stack';
 import { createStackRedraw, type AnalyzeRecording } from './stack/redraw';
 import { StackSettingsStore } from './stack/settingsStore';
-import { holdNewTrack, holdRecording } from './stack/timeSpan';
+import { holdNewTrack } from './stack/timeSpan';
 import { warnBeforeClose } from './ui/closeWarning';
 import { ImportControl } from './ui/importControl';
 import { createFrequencyAxisControls } from './ui/frequencyAxisControls';
@@ -93,12 +93,9 @@ export function createApp(root: HTMLElement): void {
   store.subscribe(({ settings }) => stackView.zoom.setTimeSpan(settings.timeSpanS)); // zoom stays inside the Time Span
   warnBeforeClose(window, () => stack.tracks.length);
 
-  // Stack settings are locked while any Track records (SPEC §2). A fitted
-  // Time Span first widens to the recording limit so live drawing stays on the axis.
+  // Stack settings are locked while any Track records (SPEC §2).
   stack.subscribe((e) => {
-    if (e.type !== 'recording-changed') return;
-    if (e.recordingId !== null) holdRecording(store);
-    store.setLocked(e.recordingId !== null);
+    if (e.type === 'recording-changed') store.setLocked(e.recordingId !== null);
   });
 
   // A settings change redraws every Track (re-analyzing stored audio if needed).

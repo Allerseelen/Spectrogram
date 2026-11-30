@@ -2,7 +2,7 @@ import { durationS, type Recording } from '../audio/recording';
 import type { StackSettingsStore } from './settingsStore';
 
 /** The preset Time Spans in seconds (SPEC §3). The default is in stackSettings.ts. */
-export const TIME_SPAN_PRESETS_S: readonly number[] = [10, 15, 30, 60];
+export const TIME_SPAN_PRESETS_S: readonly number[] = [5, 10, 15, 30, 60];
 
 export interface TimeSpanChoice {
   readonly seconds: number;
@@ -34,33 +34,20 @@ export function fitTimeSpanToSignal(tracks: Iterable<{ readonly recording: Recor
   return longest > 0 ? longest : null;
 }
 
-/** Choose a Time Span preset: it sets the time axis and caps new Recordings. */
+/** Choose a Time Span preset: it sets how much of the time axis shows, not how long recording runs. */
 export function chooseTimeSpanPreset(store: StackSettingsStore, seconds: number): void {
-  store.update({ timeSpanS: seconds, recordingLimitS: seconds });
+  store.update({ timeSpanS: seconds });
 }
 
-/**
- * Fit to signal: set the Time Span to the longest Track. The recording
- * limit stays at the last chosen preset. No-op when no Track has audio.
- */
+/** Fit to signal: set the Time Span to the longest Track. No-op when no Track has audio. */
 export function fitToSignal(store: StackSettingsStore, tracks: Iterable<{ readonly recording: Recording | null }>): void {
   const seconds = fitTimeSpanToSignal(tracks);
   if (seconds !== null) store.update({ timeSpanS: seconds });
 }
 
 /**
- * Recording is about to start: if the Time Span is narrower than the
- * recording limit (only possible after Fit to signal), widen it to the
- * limit so the live Spectrogram stays on the axis. Call before locking.
- */
-export function holdRecording(store: StackSettingsStore): void {
-  const { timeSpanS, recordingLimitS } = store.settings;
-  if (timeSpanS < recordingLimitS) store.update({ timeSpanS: recordingLimitS });
-}
-
-/**
- * A new Track just finished recording: if it runs past the Time Span (only
- * possible after Fit to signal), widen the Time Span to fit it.
+ * A new Track was just recorded or imported: if it runs past the Time
+ * Span, widen the Time Span to fit it, so the whole Recording shows.
  */
 export function holdNewTrack(store: StackSettingsStore, recording: Recording): void {
   const seconds = durationS(recording);

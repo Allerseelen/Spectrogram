@@ -27,7 +27,7 @@ The one Track that the modulation panel and keyboard shortcuts act on. There is 
 _Avoid_: Active track, current track, focused track
 
 **Time Span**:
-The full length of the Stack's shared time axis: 10, 15, 30 or 60 s, or fitted to the longest Track.
+The full length of the Stack's shared time axis: 5, 10, 15, 30 or 60 s, or fitted to the longest Track.
 _Avoid_: Recording window, analysis window, window (alone)
 
 **Region**:

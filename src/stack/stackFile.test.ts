@@ -16,7 +16,6 @@ describe('Stack file: round trip', () => {
     const settings: StackSettings = {
       ...DEFAULT_STACK_SETTINGS,
       timeSpanS: 2.345,
-      recordingLimitS: 15,
       analysis: { mode: 'custom', windowLengthMs: 12.5 },
       frequencyAxis: { scale: 'bark', minHz: 50, maxHz: 5000 },
       showF0Contour: true,

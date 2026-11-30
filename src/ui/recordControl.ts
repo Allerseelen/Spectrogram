@@ -1,6 +1,7 @@
 import { microphoneErrorMessage } from '../audio/microphoneError';
 import { durationS, type Recording } from '../audio/recording';
 import { startRecording, type ActiveRecording } from '../audio/recorder';
+import { MAX_RECORDING_S } from '../audio/recordingBuffer';
 import type { Spectrogram } from '../dsp/spectrogram';
 import type { Track, TrackId } from '../stack/stack';
 import type { AnalysisClient } from '../worker/analysisClient';
@@ -90,7 +91,7 @@ export class RecordControl {
   private async record(track: Track, previous: Spectrogram | null = null): Promise<void> {
     const { stack, stackView, client, settings, recorded, status } = this.options;
     const view = stackView.trackView(track.id);
-    const { recordingLimitS, analysis } = settings();
+    const { analysis } = settings();
     status('');
     view?.setSpectrogram(null);
     this.starting = true;
@@ -99,10 +100,13 @@ export class RecordControl {
     let active: ActiveRecording;
     try {
       active = await startRecording({
-        maxSeconds: recordingLimitS,
         analysis,
         client,
-        onFrames: (spec) => view?.setSpectrogram(spec),
+        onFrames: (spec) => {
+          view?.setSpectrogram(spec);
+          // Past the Time Span, every Track scrolls to show the newest Time Span seconds.
+          stackView.zoom.followRecording(spec.duration);
+        },
         onInput: (samples) => this.levelMeter.push(samples),
       });
       this.active = active;
@@ -126,7 +130,8 @@ export class RecordControl {
       view?.setSpectrogram(result.spectrogram);
       recorded(result.recording);
       const seconds = durationS(result.recording);
-      status(`Recorded ${seconds.toFixed(2)} s at ${result.recording.sampleRate} Hz`);
+      const summary = `Recorded ${seconds.toFixed(2)} s at ${result.recording.sampleRate} Hz`;
+      status(result.reachedLimit ? `Recording stopped at the ${MAX_RECORDING_S / 60}-minute limit. ${summary}` : summary);
       stackView.editName(track.id);
     } catch (err) {
       this.levelMeter.stop();

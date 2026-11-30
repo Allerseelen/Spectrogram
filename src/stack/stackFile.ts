@@ -222,7 +222,6 @@ function loadSettings(saved: unknown): StackSettings {
   const or = <T>(value: unknown, fallback: T, check: (v: unknown) => T): T => (value === undefined ? fallback : check(value));
   return {
     timeSpanS: or(s.timeSpanS, d.timeSpanS, positive),
-    recordingLimitS: or(s.recordingLimitS, d.recordingLimitS, positive),
     analysis: or(s.analysis, d.analysis, loadAnalysis),
     frequencyAxis: or(s.frequencyAxis, d.frequencyAxis, loadFrequencyAxis),
     colormap: or(s.colormap, d.colormap, (name) => {

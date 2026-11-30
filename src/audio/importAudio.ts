@@ -3,18 +3,16 @@
  * DOM-free: the browser decoder is passed in.
  */
 import type { Recording } from './recorder';
+import { MAX_RECORDING_S } from './recordingBuffer';
 import { isWav, parseWav, type DecodedAudio } from './wav';
 
 export interface ImportedAudio {
   /** Default Track name: the file name without its extension. */
   readonly name: string;
   readonly recording: Recording;
-  /** The file's length in seconds if it was longer than LONGEST_IMPORT_S and got cut, else null. */
+  /** The file's length in seconds if it was longer than MAX_RECORDING_S and got cut, else null. */
   readonly truncatedFromS: number | null;
 }
-
-/** The longest Time Span (GLOSSARY): an imported file is cut to this length. */
-export const LONGEST_IMPORT_S = 60;
 
 /** Decodes compressed audio (MP3), e.g. with the browser's decodeAudioData. */
 export type DecodeAudio = (bytes: ArrayBuffer) => Promise<DecodedAudio>;
@@ -28,7 +26,7 @@ export class ImportError extends Error {
  * Read a WAV or MP3 file as a mono Recording (channels averaged). WAV is
  * parsed here so it keeps its native sample rate; MP3 goes through `decode`.
  * The format is recognised from the file's content, not its extension.
- * Audio beyond LONGEST_IMPORT_S is dropped.
+ * Audio beyond MAX_RECORDING_S (the same 5-minute limit as recording) is dropped.
  * Throws ImportError for anything else, or for a file that cannot be read.
  */
 export async function importAudioFile(fileName: string, bytes: ArrayBuffer, decode: DecodeAudio): Promise<ImportedAudio> {
@@ -44,7 +42,7 @@ export async function importAudioFile(fileName: string, bytes: ArrayBuffer, deco
   }
   const samples = downmix(audio.channels);
   if (samples.length === 0) throw fail('the file contains no audio.');
-  const maxLength = Math.round(LONGEST_IMPORT_S * audio.sampleRate);
+  const maxLength = Math.round(MAX_RECORDING_S * audio.sampleRate);
   const truncated = samples.length > maxLength;
   return {
     name: fileName.replace(/\.[^.]*$/, ''),
