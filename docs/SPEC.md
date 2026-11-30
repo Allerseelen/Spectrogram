@@ -101,7 +101,7 @@ All settings below apply to the whole Stack. There are no per-Track overrides. C
 - Scales: **Linear** (default), **Log**, **Bark**, **Mel**.
 - Range: editable min and max in Hz. Default 20 Hz – 10 kHz.
 - Minimum allowed value is 20 Hz (needed for Log, Bark, Mel).
-- Presets: **20 Hz – 5 kHz** (vowel formants) and **20 Hz – 10 kHz**.
+- Presets: **20 – 500 Hz** (F0 and the lowest harmonics, best in Narrowband), **20 Hz – 5 kHz** (vowel formants) and **20 Hz – 10 kHz**.
 - Tick labels are always in Hz, positioned according to the scale. Axis title names the scale, e.g. "Frequency (Hz, Bark scale)".
 
 **Color and level**

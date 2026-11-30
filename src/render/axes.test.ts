@@ -29,6 +29,11 @@ describe('frequency axis (linear, default 20 Hz - 10 kHz)', () => {
     ]);
   });
 
+  it('labels a 20 - 500 Hz F0 view in round tens of Hz', () => {
+    const labels = frequencyTicks({ scale: 'linear', minHz: 20, maxHz: 500 }, 400, 40).map((t) => t.label);
+    expect(labels).toEqual(['50', '100', '150', '200', '250', '300', '350', '400', '450', '500']);
+  });
+
   it('titles the axis in Hz', () => {
     expect(frequencyAxisTitle(DEFAULT_FREQUENCY_AXIS)).toBe('Frequency (Hz)');
   });
@@ -70,7 +75,7 @@ describe('frequency axis on Log, Bark and Mel scales', () => {
 
   it('places ticks by the scale and never closer than the minimum label spacing', () => {
     for (const scale of ['linear', 'log', 'bark', 'mel'] as const) {
-      for (const [minHz, maxHz] of [[20, 10000], [20, 5000], [300, 3500], [1000, 1200]]) {
+      for (const [minHz, maxHz] of [[20, 10000], [20, 5000], [20, 500], [300, 3500], [1000, 1200]]) {
         const axis: FrequencyAxis = { scale, minHz, maxHz };
         const ticks = frequencyTicks(axis, 250, 30);
         expect(ticks.length, `${scale} ${minHz}-${maxHz}`).toBeGreaterThanOrEqual(2);
@@ -98,8 +103,9 @@ describe('frequency axis on Log, Bark and Mel scales', () => {
 describe('frequency range', () => {
   const bark: FrequencyAxis = { scale: 'bark', minHz: 20, maxHz: 10000 };
 
-  it('offers the two presets from the spec', () => {
+  it('offers the three presets from the spec, narrowest first', () => {
     expect(FREQUENCY_PRESETS.map((p) => [p.label, p.minHz, p.maxHz])).toEqual([
+      ['20 – 500 Hz', 20, 500],
       ['20 Hz – 5 kHz', 20, 5000],
       ['20 Hz – 10 kHz', 20, 10000],
     ]);

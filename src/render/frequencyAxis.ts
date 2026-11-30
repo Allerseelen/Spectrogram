@@ -14,6 +14,7 @@ export const MIN_FREQUENCY_HZ = 20;
 export const DEFAULT_FREQUENCY_AXIS: FrequencyAxis = { scale: 'linear', minHz: 20, maxHz: 10000 };
 
 export const FREQUENCY_PRESETS: ReadonlyArray<{ readonly label: string; readonly minHz: number; readonly maxHz: number }> = [
+  { label: '20 – 500 Hz', minHz: 20, maxHz: 500 }, // F0 and the lowest harmonics
   { label: '20 Hz – 5 kHz', minHz: 20, maxHz: 5000 }, // vowel formants
   { label: '20 Hz – 10 kHz', minHz: 20, maxHz: 10000 },
 ];
