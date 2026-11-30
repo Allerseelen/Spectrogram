@@ -1,5 +1,6 @@
 import captureWorkletUrl from './capture.worklet.ts?worker&url';
 import { CAPTURE_PROCESSOR_NAME } from './captureProtocol';
+import { WorkletLoadError } from './microphoneError';
 
 /**
  * getUserMedia constraints for speech analysis (SPEC §2): browser speech
@@ -44,7 +45,9 @@ export async function openMicrophone(onChunk: (samples: Float32Array) => void): 
     context = new AudioContext();
   }
   try {
-    await context.audioWorklet.addModule(captureWorkletUrl);
+    await context.audioWorklet.addModule(captureWorkletUrl).catch((err: unknown) => {
+      throw new WorkletLoadError(err);
+    });
     const source = context.createMediaStreamSource(stream);
     // channelCount 1 + 'explicit' makes the engine down-mix any stereo input.
     const node = new AudioWorkletNode(context, CAPTURE_PROCESSOR_NAME, {

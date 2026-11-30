@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { microphoneErrorMessage } from './microphoneError';
+import { WorkletLoadError, microphoneErrorMessage } from './microphoneError';
 
 const domError = (name: string) => new DOMException('browser text', name);
 
@@ -16,8 +16,19 @@ describe('microphoneErrorMessage', () => {
     expect(microphoneErrorMessage(domError('OverconstrainedError'))).toMatch(/no microphone was found/i);
   });
 
-  it('says the microphone is busy when another program holds it', () => {
-    expect(microphoneErrorMessage(domError('NotReadableError'))).toMatch(/another program/i);
+  it('says the microphone is busy or blocked by the system when it cannot be opened', () => {
+    const message = microphoneErrorMessage(domError('NotReadableError'));
+    expect(message).toMatch(/another program/i);
+    expect(message).toMatch(/privacy settings/i);
+  });
+
+  it('asks for a reload, not a closed program, when the capture code failed to load', () => {
+    // e.g. a page cached from before a new version was published asks for a file that no longer exists.
+    const message = microphoneErrorMessage(new WorkletLoadError(domError('AbortError')));
+    expect(message).toMatch(/reload/i);
+    expect(message).toContain('Ctrl+Shift+R');
+    expect(message).not.toMatch(/another program/i);
+    expect(message).toMatch(/import/i);
   });
 
   it('asks for a secure page when the browser offers no microphone API', () => {
