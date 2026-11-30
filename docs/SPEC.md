@@ -48,9 +48,10 @@ Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md). Decisions with l
 ### 2. Recording
 
 - **Record new Track** button (shortcut **R**) appends a new Track at the bottom of the Stack and starts recording immediately.
-- Recording stops automatically when it reaches the recording limit (see §3), or earlier when the user presses Stop (or **Esc**).
+- Recording runs until the user presses Stop (or **Esc**). The Time Span does not limit it.
+- Safety limit: recording stops by itself after 5 minutes, with a status message, so a forgotten recording cannot fill memory.
 - No pause during recording.
-- The Spectrogram draws left to right on a fixed time axis while recording. It does not scroll.
+- The Spectrogram draws left to right while recording. Once the Recording is longer than the Time Span, the view scrolls with it: every Track shows the newest Time Span seconds (e.g. 12–22 s at a 10 s Time Span). The time axis labels show the real elapsed time.
 - When recording stops, the Track's name field is focused with default text "Track N" selected (N = next unused number). Typing replaces it; Enter keeps it.
 - Re-recording into a Track that already holds a Recording replaces it after a confirmation prompt.
 - **Microphone capture**:
@@ -63,10 +64,9 @@ Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md). Decisions with l
 ### 3. Time axis
 
 - All Tracks share one time axis. Every Track starts at t = 0 at the left edge. 1 s is the same width in every Track. Shorter Tracks end early.
-- **Time Span** options: 10, 15, 30, 60 s. Default: 10 s.
+- **Time Span** options: 5, 10, 15, 30, 60 s. Default: 10 s.
 - **Fit to signal** sets the Time Span to the duration of the longest Track.
-- The last chosen Time Span preset (10, 15, 30 or 60 s) is the maximum length of a new Recording. Fit to signal does not change it.
-- If a new Track is longer than a fitted Time Span, the Time Span widens to fit it.
+- The whole Recording is kept, however long it ran. When recording stops, if the new Track is longer than the Time Span, the Time Span widens to fit it (shown as a fitted value, e.g. "Fit: 22.40 s").
 
 ### 4. Zoom
 
@@ -128,7 +128,7 @@ All settings below apply to the whole Stack. There are no per-Track overrides. C
 
 ### 8. Files
 
-- **Import** WAV or MP3 into a new Track. Default name: the file name without extension.
+- **Import** WAV or MP3 into a new Track. Default name: the file name without extension. Files longer than 5 minutes (the recording safety limit, §2) are cut to 5 minutes, with a status message. If the file is longer than the Time Span, the Time Span widens to fit it.
 - **Export Track** as WAV.
 - **Export Stack** as PNG (for lab reports), including axes and Track names.
 - No automatic saving. If the Stack holds any Tracks, the browser warns before the page closes or reloads.

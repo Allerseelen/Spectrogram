@@ -28,8 +28,9 @@ export const ZOOM_STEP = 2;
  * The stretch of the Time Span that every Track shows (SPEC §4). Zoom is
  * time-only and Stack-wide, so there is one of these per Stack. It is view
  * state, not a Stack setting: it never re-analyzes. While a Track records
- * it is locked on the whole Time Span, so the live Spectrogram draws on a
- * fixed time axis (SPEC §2).
+ * it is locked: zooming is off, and the view shows the whole Time Span
+ * until the Recording outgrows it, then scrolls to show the newest Time
+ * Span seconds (SPEC §2).
  */
 export class TimeZoom {
   private spanS: number;
@@ -53,14 +54,14 @@ export class TimeZoom {
   }
 
   get isZoomed(): boolean {
-    return this.current.startS > 0 || this.current.endS < this.spanS;
+    return !this.locked && (this.current.startS > 0 || this.current.endS < this.spanS);
   }
 
   get canZoomIn(): boolean {
     return !this.locked && this.current.endS - this.current.startS > MIN_VIEW_S + 1e-9;
   }
 
-  /** True while a Track records: the view stays on the whole Time Span. */
+  /** True while a Track records: zooming is off and the view follows the recording. */
   get isLocked(): boolean {
     return this.locked;
   }
@@ -70,15 +71,26 @@ export class TimeZoom {
   }
 
   /**
-   * Lock (while recording) or unlock zooming. Locking zooms out to the Time
+   * Lock (while recording) or unlock zooming. Both zoom out to the Time
    * Span; while locked, zooming and panning are ignored. Listeners hear
    * every lock change, so controls can enable or disable themselves.
    */
   setLocked(locked: boolean): void {
     if (locked === this.locked) return;
     this.locked = locked;
-    if (locked) this.current = fullView(this.spanS);
+    this.current = fullView(this.spanS);
     this.notify();
+  }
+
+  /**
+   * While recording: the Recording is now `elapsedS` long. Once that is
+   * past the Time Span, show the newest Time Span seconds. Ignored when not
+   * recording.
+   */
+  followRecording(elapsedS: number): void {
+    if (!this.locked) return;
+    const endS = Math.max(this.spanS, elapsedS);
+    this.apply({ startS: endS - this.spanS, endS });
   }
 
   /** + button: zoom in around the middle of the view. */
@@ -115,7 +127,8 @@ export class TimeZoom {
     if (timeSpanS === this.spanS) return;
     const wasZoomed = this.isZoomed;
     this.spanS = timeSpanS;
-    this.set(wasZoomed ? clampView(this.current, timeSpanS) : fullView(timeSpanS));
+    if (this.locked) this.apply(fullView(timeSpanS));
+    else this.set(wasZoomed ? clampView(this.current, timeSpanS) : fullView(timeSpanS));
   }
 
   subscribe(listener: (view: TimeView) => void): () => void {
@@ -124,7 +137,11 @@ export class TimeZoom {
   }
 
   private set(view: TimeView): void {
-    if (this.locked) view = fullView(this.spanS);
+    if (this.locked) return; // the view follows the recording instead
+    this.apply(view);
+  }
+
+  private apply(view: TimeView): void {
     if (view.startS === this.current.startS && view.endS === this.current.endS) return;
     this.current = view;
     this.notify();
