@@ -1,3 +1,4 @@
+import type { FrameGeometry } from '../dsp/frameGeometry';
 import type { Spectrogram } from '../dsp/spectrogram';
 import { colormapIndex, type Colormap } from './colormap';
 import { unitToFrequency, type FrequencyAxis } from './frequencyAxis';
@@ -26,6 +27,48 @@ export interface RgbaImage {
 export const DYNAMIC_RANGE_DB = 70;
 
 /**
+ * The level (dB) shown in pixel row `y` (row 0 = top) of an image `height`
+ * pixels tall, read from one column of FFT levels.
+ *
+ * A row narrower than a bin interpolates at its centre; a wider one (high
+ * frequencies on Log, Bark, Mel) takes the loudest covered bin, so narrow
+ * harmonics are not lost between rows. Rows centred above the Nyquist
+ * frequency (the top bin) have no data and return NaN.
+ */
+export function rowLevels(
+  { binCount, binHz }: Pick<FrameGeometry, 'binCount' | 'binHz'>,
+  axis: FrequencyAxis,
+  height: number,
+): (column: Float32Array, y: number) => number {
+  // Per row: the fractional FFT bin at its centre, and the whole bins it covers.
+  const rawBin = (unit: number) => unitToFrequency(axis, unit) / binHz;
+  const toBin = (unit: number) => Math.min(binCount - 1, Math.max(0, rawBin(unit)));
+  const rowBin = new Float64Array(height);
+  const rowFirst = new Int32Array(height);
+  const rowLast = new Int32Array(height);
+  const rowBlank = new Uint8Array(height);
+  for (let y = 0; y < height; y++) {
+    rowBlank[y] = rawBin(1 - (y + 0.5) / height) > binCount - 1 ? 1 : 0;
+    rowBin[y] = toBin(1 - (y + 0.5) / height);
+    const lo = toBin(1 - (y + 1) / height);
+    const hi = toBin(1 - y / height);
+    rowFirst[y] = Math.ceil(lo);
+    rowLast[y] = hi - lo >= 1 ? Math.floor(hi) : -1;
+  }
+  return (column, y) => {
+    if (rowBlank[y]) return NaN;
+    if (rowLast[y] >= 0) {
+      let db = column[rowFirst[y]];
+      for (let k = rowFirst[y] + 1; k <= rowLast[y]; k++) if (column[k] > db) db = column[k];
+      return db;
+    }
+    const k = Math.floor(rowBin[y]);
+    const frac = rowBin[y] - k;
+    return k + 1 < binCount ? column[k] * (1 - frac) + column[k + 1] * frac : column[k];
+  };
+}
+
+/**
  * Render a Spectrogram into an RGBA image. Time runs left to right from
  * `startS`; columns after the end of the Recording stay transparent, so a
  * Recording in progress draws left to right without scrolling. Rows above
@@ -42,30 +85,10 @@ export function renderSpectrogramImage(spec: Spectrogram, view: SpectrogramView)
   const frames = spec.frameCount;
   if (frames === 0 || width <= 0 || height <= 0) return { width, height, data };
 
-  const { binCount, binHz, timeStep } = spec;
+  const { binCount, timeStep } = spec;
   const floorDb = spec.peakDb - dynamicRangeDb;
 
-  // Per pixel row (row 0 = top): the fractional FFT bin at the row's centre,
-  // and the whole bins the row covers. A row narrower than a bin interpolates
-  // at its centre; a wider one (high frequencies on Log, Bark, Mel) takes the
-  // loudest covered bin, so narrow harmonics are not lost between rows.
-  // Rows centred above this Track's Nyquist frequency (the top bin) have no
-  // data and stay transparent.
-  const rawBin = (unit: number) => unitToFrequency(view.frequencyAxis, unit) / binHz;
-  const toBin = (unit: number) => Math.min(binCount - 1, Math.max(0, rawBin(unit)));
-  const rowBin = new Float64Array(height);
-  const rowFirst = new Int32Array(height);
-  const rowLast = new Int32Array(height);
-  const rowBlank = new Uint8Array(height);
-  for (let y = 0; y < height; y++) {
-    rowBlank[y] = rawBin(1 - (y + 0.5) / height) > binCount - 1 ? 1 : 0;
-    rowBin[y] = toBin(1 - (y + 0.5) / height);
-    const lo = toBin(1 - (y + 1) / height);
-    const hi = toBin(1 - y / height);
-    rowFirst[y] = Math.ceil(lo);
-    rowLast[y] = hi - lo >= 1 ? Math.floor(hi) : -1;
-  }
-
+  const levelAtRow = rowLevels(spec.geometry, view.frequencyAxis, height);
   const column = new Float32Array(binCount);
   for (let x = 0; x < width; x++) {
     const t0 = startS + (x * timeSpanS) / width;
@@ -84,17 +107,8 @@ export function renderSpectrogramImage(spec: Spectrogram, view: SpectrogramView)
       for (let k = 0; k < binCount; k++) if (levels[k] > column[k]) column[k] = levels[k];
     }
     for (let y = 0; y < height; y++) {
-      if (rowBlank[y]) continue;
-      let db: number;
-      if (rowLast[y] >= 0) {
-        db = column[rowFirst[y]];
-        for (let k = rowFirst[y] + 1; k <= rowLast[y]; k++) if (column[k] > db) db = column[k];
-      } else {
-        const b = rowBin[y];
-        const k = Math.floor(b);
-        const frac = b - k;
-        db = k + 1 < binCount ? column[k] * (1 - frac) + column[k + 1] * frac : column[k];
-      }
+      const db = levelAtRow(column, y);
+      if (Number.isNaN(db)) continue;
       const c = colormapIndex((db - floorDb) / dynamicRangeDb) * 3;
       const p = (y * width + x) * 4;
       data[p] = colormap[c];
