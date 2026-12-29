@@ -1,0 +1,55 @@
+#app { max-width: 1900px; padding: 10px 20px; }
+h1 { font-size: 1.3em; margin: 0 12px 0 0; }
+
+.tool-header { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.tool-header button { padding: 6px 16px; }
+.play-button.playing { background: var(--danger); border-color: var(--danger); }
+button.secondary, .vowel-button { background: var(--bg); color: #174a96; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 3px solid #111;
+  outline-offset: 2px;
+}
+
+.display { display: flex; gap: 16px; height: clamp(300px, calc(100vh - 340px), 620px); }
+.panels-canvas { flex: 1; min-width: 0; height: 100%; }
+.vowel-chart-canvas { flex: none; width: clamp(320px, 29%, 520px); height: 100%; }
+.closest-vowel { margin: 4px 0; text-align: right; font-size: 1.25em; font-weight: 600; min-height: 1.4em; }
+
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; }
+.controls fieldset { margin: 0; min-width: 0; padding: 2px 14px 8px; border: 2px solid #ccc; border-radius: 6px; }
+.controls legend { font-weight: 700; padding: 0 6px; }
+.setting-control { display: grid; grid-template-columns: 9em 1fr 5em 6.4em; align-items: center; gap: 10px; min-height: 40px; }
+.setting-control label { font-weight: 600; }
+.setting-control input[type='number'] { font: inherit; width: 100%; padding: 3px 4px; }
+.setting-track { position: relative; display: block; }
+.setting-track input { --thumb: 16px; position: relative; display: block; width: 100%; height: 28px; margin: 0; background: transparent; accent-color: var(--accent); }
+.setting-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* The slider's thumb is 16 px wide, and its center moves over the rest of the width. */
+  left: calc(8px + var(--from) * (100% - 16px));
+  right: calc(8px + (1 - var(--to)) * (100% - 16px));
+  background: rgba(31, 95, 191, 0.16);
+  border: solid var(--accent);
+  border-width: 0 2px;
+  text-align: center;
+}
+.setting-zone span { position: absolute; left: 0; right: 0; bottom: -9px; font-size: 0.7em; line-height: 1; }
+
+.controls .vowel-buttons { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.vowel-button { min-width: 0; padding: 4px 12px; }
+.vowel-button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+.vowel-symbol { font-weight: 700; }
+
+.about { max-width: 60em; margin-top: 28px; line-height: 1.5; }
+.about h2 { font-size: 1.2em; }
+.about dt { font-weight: 700; }
+.about dd { margin: 0 0 0.7em 1.2em; }
+.about li { margin-bottom: 0.5em; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 1000px) {
+  .controls { grid-template-columns: 1fr; }
+}

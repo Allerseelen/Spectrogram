@@ -17,6 +17,7 @@ Browser spectrogram tool for a speech and hearing science course. Spec: `docs/SP
 - `src/playback/`: per-Track playback (`TrackPlayback` over an `AudioOutput`; `WebAudioOutput` is the browser one), Play Stack (`StackPlayback`, sequencing over the Tracks' `TrackPlayback`s), Region and pointer-gesture math. Space/Esc are in `src/ui/keyboard.ts`. DOM-free except `webAudioOutput.ts`.
 - `src/modulation/`: pure modulation DSP (ADR 0001): `measureF0` (Boersma AC + Viterbi, returns an `F0Contour`), `pitchMarks`, `psola`, `resample` (Formant Dispersion Scale), and the entry point `modulate` / `analyzeSource`. No DOM. Runs in `src/worker/modulation.worker.ts` via `ModulationClient`; `ModulationPreview` (src/playback/) plays results.
 - `src/stack/`: Stack-wide settings and state.
+- `src/source-filter/`: the Source-Filter Tool, a second page at `source-filter/` (spec: Allerseelen/SLHS-3307W issue 38). `engine.ts` is the whole acoustic model and its only tested interface: `snapshot(settings)` for the display, `VowelSynthesizer` for the samples. It runs in `synth.worklet.ts` via `SynthOutput`, which also returns the sound to `RollingSpectrogram`. `page.ts` wires the views and holds no acoustic calculations. This repository is public: commit no textbook text.
 - `src/ui/`: DOM and canvas views. Header controls share a `StackContext` (`stackContext.ts`). `src/app.ts` wires everything; keep it thin.
 
 ## Agent skills

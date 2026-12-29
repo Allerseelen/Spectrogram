@@ -60,3 +60,19 @@ _Avoid_: Pitch shift (pitch is the percept, F0 is the physical quantity)
 **Formant Dispersion Scale**:
 A factor k that multiplies every formant frequency, so the average spacing between adjacent formants also scales by k. Equivalent to a vocal tract k times shorter.
 _Avoid_: Formant shift, vocal tract length (its inverse)
+
+### Source-Filter Tool
+
+**Source-Filter Tool**:
+The second page, which synthesizes a steady vowel from a source and a filter while the user moves the controls. Working name.
+_Avoid_: Vowel synthesizer (the engine inside it)
+
+**Reference Length**:
+The vocal tract length (17.5 cm) at which F1, F2 and the reference vowels are stored. The formant frequencies heard are these values times 17.5 / length.
+
+**Reference Vowel**:
+One of the 11 average vowels on the vowel chart (Clopper, Pisoni & de Jong, 2005).
+_Avoid_: Target vowel, correct vowel
+
+**Closest Vowel**:
+The Reference Vowel nearest to the current F1 and F2 on the Bark scale, or the nearest two when they are about equally close. Never "the vowel".
